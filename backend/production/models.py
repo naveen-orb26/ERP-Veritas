@@ -215,32 +215,32 @@ class Production(models.Model):
             - self.allocated_to_batches
         )
 
-    @property
-    def allocated_quantity(self):
+    # @property
+    # def allocated_quantity(self):
 
-        return (
-            self.job_cards.aggregate(
-                total=Sum("planned_quantity")
-            )["total"]
-            or 0
-        )
+    #     return (
+    #         self.job_cards.aggregate(
+    #             total=Sum("planned_quantity")
+    #         )["total"]
+    #         or 0
+    #     )
 
-    @property
-    def remaining_quantity(self):
+    # @property
+    # def remaining_quantity(self):
 
-        return (
-            self.requested_quantity
-            - self.allocated_quantity
-        )
+    #     return (
+    #         self.requested_quantity
+    #         - self.allocated_quantity
+    #     )
     
     @property
     def accepted_quantity(self):
 
         return sum(
 
-            inspection.accepted_quantity
+            batch.accepted_quantity
 
-            for inspection in self.inspections.all()
+            for batch in self.batches.all()
 
         )
 
@@ -458,6 +458,7 @@ class ProductionBatch(models.Model):
         ("READY", "Ready"),
         ("IN_PROGRESS", "In Progress"),
         ("PRODUCTION_COMPLETE", "Production Complete"),
+        ("INSPECTION_COMPLETE", "Inspection Complete"),
         ("ON_HOLD", "On Hold"),
         ("CANCELLED", "Cancelled"),
     ]
@@ -594,6 +595,21 @@ class ProductionBatch(models.Model):
             self.inspected_quantity,
 
             0
+        )
+
+
+    @property
+    def accepted_quantity(self):
+
+        return (
+
+            self.inspections.aggregate(
+
+                total=Sum("accepted_quantity")
+
+            )["total"]
+
+            or 0
         )
 
     @property

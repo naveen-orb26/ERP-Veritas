@@ -1,4 +1,4 @@
-import Image from "next/image"
+import ProductImage from "@/components/common/product-image"
 
 type Props = {
   batch?: any
@@ -77,28 +77,25 @@ export default function OrderProductCard({
         Order & Product
       </h2>
 
-      {product.image && (
-        <div
-          className="
-            mb-6
-            flex
-            justify-center
-          "
-        >
-          <Image
-            src={product.image}
-            alt={product.product_name}
-            width={170}
-            height={170}
-            className="
-              rounded-lg
-              border
-              border-zinc-800
-              object-cover
-            "
-          />
-        </div>
-      )}
+      <div
+        className="
+          mb-6
+          flex
+          justify-center
+        "
+      >
+
+        <ProductImage
+
+          src={product.image}
+
+          alt={product.product_name}
+
+          srNumber={product.sr_number}
+
+        />
+
+      </div>
 
       <Row
         label="Sales Order"

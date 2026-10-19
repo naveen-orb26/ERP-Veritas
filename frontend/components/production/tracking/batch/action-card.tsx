@@ -96,8 +96,8 @@ export default function ActionCard({
 
             <Link
 
-              href={`/production/inspections/create?batch=${batch.id}`}
-
+              href={`/inspection/create?batch=${batch.id}`}
+              
               className="
                 inline-flex
                 rounded-lg

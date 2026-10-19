@@ -27,8 +27,8 @@ InspectionForm({
     useRouter()
 
   const [
-    batch,
-    setBatch,
+    prefill,
+    setPrefill,
   ] = useState<any>(null)
 
   const [
@@ -58,25 +58,27 @@ InspectionForm({
 
   useEffect(() => {
 
-    async function loadBatch() {
+    async function loadPrefill() {
 
       const response =
         await fetch(
-
-          `${API_BASE_URL}/api/production-batches/${batchId}/`,
+          `${API_BASE_URL}/api/inspection/prefill/?batch=${batchId}`,
           {
-            credentials:
-              "include",
+            credentials: "include",
           }
         )
 
-      const data =
-        await response.json()
+      
+      console.log("Status:", response.status)
+      const data = await response.json()
+      
+      console.log("Status:", response.status)
+      console.log("Prefill:", data)
 
-      setBatch(data)
+      setPrefill(data)  
     }
 
-    loadBatch()
+    loadPrefill()
 
   }, [batchId])
 
@@ -93,22 +95,21 @@ InspectionForm({
 
     try {
 
-      await createInspection({
+    const inspection = await createInspection({
 
-        batch: batchId,
+      batch: batchId,
 
-        accepted_quantity:
-          accepted,
+      accepted_quantity: accepted,
 
-        rejected_quantity:
-          rejected,
+      rejected_quantity: rejected,
 
-        remarks,
-      })
+      remarks,
 
-      router.push(
-        "/production/inspections"
-      )
+    })
+
+    router.replace(
+      `/inspection/${inspection.id}`
+    )
 
    } catch (error: any) {
 
@@ -145,20 +146,19 @@ InspectionForm({
     }
   }
 
-  if (!batch) {
+  if (!prefill) {
+
+    console.log("Prefill is still null")
 
     return (
-
       <div className="p-8 text-white">
-
         Loading...
-
       </div>
     )
   }
 
   if (
-    batch.remaining_for_inspection <= 0
+    prefill.remaining_for_inspection <= 0
     ) {
 
     return (
@@ -223,67 +223,54 @@ InspectionForm({
       >
 
         <Metric
-  label="Batch Number"
-  value={
-    batch.batch_number
-  }
-/>
+          label="Batch Number"
+          value={prefill.batch.batch_number}
+        />
 
-<Metric
-  label="Job Card"
-  value={
-    batch.job_card_number
-  }
-/>
+        <Metric
+          label="Job Card"
+          value={prefill.job_card.job_card_number}
+        />
 
-<Metric
-  label="Product"
-  value={
-    batch.product_name
-  }
-/>
+        <Metric
+          label="Product"
+          value={prefill.product.product_name}
+        />
 
-    <Metric
-    label="Customer"
-    value={
-        batch.customer_name
-    }
-    />
+        <Metric
+          label="Customer"
+          value={prefill.customer.name}
+        />
 
-    <Metric
-    label="Source Type"
-    value={
-        batch.source_type
-    }
-    />
+        <Metric
+          label="Sales Order"
+          value={prefill.sales_order.order_number}
+        />
 
-    <Metric
-    label="Reference"
-    value={
-        batch.reference_number
-    }
-    />
+        <Metric
+          label="SR Number"
+          value={prefill.product.sr_number}
+        />
 
-    <Metric
-    label="Batch Quantity"
-    value={
-        batch.planned_quantity
-    }
-    />
+        <Metric
+          label="Variant"
+          value={prefill.product.variant}
+        />
 
-    <Metric
-    label="Already Inspected"
-    value={
-        batch.inspected_quantity
-    }
-    />
+        <Metric
+          label="Color"
+          value={prefill.product.color}
+        />
 
-    <Metric
-    label="Remaining For Inspection"
-    value={
-        batch.remaining_for_inspection
-    }
-    />
+        <Metric
+          label="Planned Quantity"
+          value={prefill.production.planned_quantity}
+        />
+
+        <Metric
+          label="Remaining For Inspection"
+          value={prefill.inspection.remaining_quantity}
+        />
 
       </div>
 

@@ -194,9 +194,13 @@ class ProductionBatchViewSet(
         .order_by("-id")
     )
 
-    serializer_class = (
-        ProductionBatchSerializer
-    )
+    def get_serializer_class(self):
+
+        if self.action == "retrieve":
+
+            return ProductionBatchSerializer
+
+        return ProductionBatchSerializer
 
     @property
     def current_stage(self):

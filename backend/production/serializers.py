@@ -463,17 +463,17 @@ class BatchStageSerializer(
 class ProductionBatchSerializer(
     serializers.ModelSerializer
 ):
-    
+    workflow = serializers.SerializerMethodField()
+
+    inspection = serializers.SerializerMethodField()
+
+    packing = serializers.SerializerMethodField()
+
     current_stage = serializers.SerializerMethodField()
 
-    stage_progress = (
-        serializers.SerializerMethodField()
-    )
+    stage_progress = (serializers.SerializerMethodField())
 
-    stages = BatchStageSerializer(
-        many=True,
-        read_only=True
-    )
+    stages = BatchStageSerializer(many=True,read_only=True)
 
     mid_code = serializers.SerializerMethodField()
 
@@ -521,7 +521,51 @@ class ProductionBatchSerializer(
 
         model = ProductionBatch
 
-        fields = "__all__"
+        fields = [
+
+            # Existing model fields
+            "id",
+            "production",
+            "batch_number",
+            "planned_quantity",
+            "status",
+            "machine_name",
+            "operator_name",
+            "shift",
+            "start_time",
+            "end_time",
+            "created_at",
+           
+
+            # Existing computed fields
+            "current_stage",
+            "stage_progress",
+            "stages",
+            "mid_code",
+            "product_name",
+            "job_card_number",
+            "source_type",
+            "sales_order_number",
+            "customer_name",
+            "remaining_for_inspection",
+            "inspected_quantity",
+            "inspection_complete",
+            "image",
+            "sr_number",
+            "category",
+            "variant",
+            "color",
+            "base_unit",
+            "units_per_base_unit",
+            "job_card_status",
+            "production_request_status",
+            "production_request_id",
+
+            # NEW
+            "workflow",
+            "inspection",
+            "packing",
+        ]
 
         read_only_fields = [
 
@@ -767,7 +811,172 @@ class ProductionBatchSerializer(
             )
 
         return data
+    
+    def get_workflow(self, obj):
 
+        inspection = obj.inspections.first()
+
+        if obj.status != "PRODUCTION_COMPLETE":
+
+            return {
+
+                "next_action": None,
+
+                "next_action_display": "Complete Production",
+
+            }
+
+        if inspection is None:
+
+            return {
+
+                "status": "PRODUCTION_COMPLETE",
+
+                "status_display": "Production Complete",
+
+                "next_action": "CREATE_INSPECTION",
+
+                "next_action_display": "Record Inspection",
+
+            }
+
+        if inspection.remaining_to_pack > 0:
+
+            return {
+
+                "status": "INSPECTION_COMPLETE",
+
+                "status_display": "Inspection Complete",
+
+                "next_action": "VIEW_INSPECTION",
+
+                "next_action_display": "View Inspection",
+
+            }
+
+        return {
+
+            "status": "PACKING_COMPLETE",
+
+            "status_display": "Packing Complete",
+
+            "next_action": "VIEW_PACKETS",
+
+            "next_action_display": "View Packets",
+
+        }
+
+        return {
+
+            "next_action": "VIEW_PACKETS",
+
+            "next_action_display": "View Packets",
+
+        }
+
+
+    def get_inspection(self, obj):
+
+        inspection = obj.inspections.first()
+
+        if not inspection:
+
+            return {
+
+                "exists": False,
+
+                "can_create": (
+
+                    obj.status == "PRODUCTION_COMPLETE"
+
+                ),
+
+                "detail": None,
+
+            }
+
+        return {
+
+            "exists": True,
+
+            "can_create": False,
+
+            "detail": {
+
+                "id": inspection.id,
+
+                "status": inspection.status,
+
+                "status_display": inspection.get_status_display(),
+
+                "accepted_quantity": inspection.accepted_quantity,
+
+                "rejected_quantity": inspection.rejected_quantity,
+
+                "total_inspected": inspection.total_inspected,
+
+                "inspection_date": inspection.inspection_date,
+
+                "packed_quantity": inspection.packed_quantity,
+
+                "remaining_to_pack": inspection.remaining_to_pack,
+
+                "remarks": inspection.remarks,
+
+                "inspected_by": (
+
+                    str(inspection.inspected_by)
+
+                    if inspection.inspected_by
+
+                    else None
+
+                ),
+
+            },
+
+        }
+
+
+    def get_packing(self, obj):
+
+        inspection = obj.inspections.first()
+
+        if not inspection:
+
+            return {
+
+                "exists": False,
+
+                "packet_count": 0,
+
+                "packed_quantity": 0,
+
+                "remaining_quantity": 0,
+
+                "can_generate": False,
+
+            }
+
+        packets = inspection.packets.all()
+
+        return {
+
+            "exists": packets.exists(),
+
+            "packet_count": packets.count(),
+
+            "packed_quantity": inspection.packed_quantity,
+
+            "remaining_quantity": inspection.remaining_to_pack,
+
+            "can_generate": (
+
+                inspection.remaining_to_pack > 0
+
+            ),
+
+        }
 
 class ProductionSerializer(serializers.ModelSerializer):
 
@@ -955,6 +1164,8 @@ class ProductionDetailSerializer(serializers.Serializer):
 
         product = obj.product
 
+        request = self.context.get("request")
+
         return {
 
             "id": product.id,
@@ -974,12 +1185,11 @@ class ProductionDetailSerializer(serializers.Serializer):
             "units_per_base_unit": product.units_per_base_unit,
 
             "image": (
-                product.image.url
-                if product.image
+                request.build_absolute_uri(product.image.url)
+                if product.image and request
                 else None
             ),
         }
-
     # =================================================
     # PLANNING SUMMARY
     # =================================================
@@ -1047,18 +1257,18 @@ class ProductionDetailSerializer(serializers.Serializer):
             "total_batches": obj.batches.count(),
 
             "completed_batches": obj.batches.filter(
-                status="PRODUCTION_COMPLETE"
+                status="INSPECTION_COMPLETE"
             ).count(),
 
             "remaining_batches": obj.batches.exclude(
-                status="PRODUCTION_COMPLETE"
+                status="INSPECTION_COMPLETE"
             ).count(),
 
             "completion_percentage": (
                 round(
                     (
                         obj.batches.filter(
-                            status="PRODUCTION_COMPLETE"
+                            status="INSPECTION_COMPLETE"
                         ).count()
                         /
                         obj.batches.count()
@@ -1128,6 +1338,8 @@ class ProductionDetailSerializer(serializers.Serializer):
 
         }
     
+
+
 
 
 
@@ -1271,3 +1483,4 @@ class ProductionListSerializer(serializers.ModelSerializer):
     def get_completion_percentage(self, obj):
 
         return obj.completion_percentage
+    

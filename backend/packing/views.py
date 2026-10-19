@@ -58,6 +58,9 @@ class InspectionViewSet(
         .order_by("-created_at")
 
     )
+    def list(self, request, *args, **kwargs):
+        print("Inspection Count:", Inspection.objects.count())
+        return super().list(request, *args, **kwargs)
 
     def get_serializer_class(self):
 
@@ -76,11 +79,6 @@ class InspectionViewSet(
         detail=False,
         methods=["get"],
         url_path="by-batch"
-    )
-    @action(
-        detail=False,
-        methods=["get"],
-        url_path="by-batch",
     )
     def by_batch(
         self,
@@ -111,6 +109,88 @@ class InspectionViewSet(
         return Response(
             serializer.data
         )
+
+
+from rest_framework import status
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from production.models import ProductionBatch
+
+from .serializers import InspectionPrefillSerializer
+
+
+class InspectionPrefillView(APIView):
+
+    def get(self, request):
+
+        batch_id = request.query_params.get("batch")
+
+        if not batch_id:
+
+            return Response(
+
+                {
+
+                    "detail": "batch query parameter is required."
+
+                },
+
+                status=status.HTTP_400_BAD_REQUEST,
+
+            ) 
+
+        try:
+
+            batch = ProductionBatch.objects.select_related(
+
+                "production",
+
+                "production__product",
+
+                "production__production_request",
+
+                "production__production_request__sales_order_line",
+
+                "production__production_request__sales_order_line__sales_order",
+
+                "production__production_request__sales_order_line__sales_order__customer",
+
+            ).get(pk=batch_id)
+
+        except ProductionBatch.DoesNotExist:
+
+            return Response(
+
+                {
+
+                    "detail": "Batch not found."
+
+                },
+
+                status=status.HTTP_404_NOT_FOUND,
+
+            )
+
+        if batch.status != "PRODUCTION_COMPLETE":
+            return Response(
+                {"detail": "Batch is not ready for inspection."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if batch.inspections.exists():
+
+            return Response(
+                {
+                    "detail": "Inspection already exists for this batch."
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+                
+        serializer = InspectionPrefillSerializer(batch)
+
+        return Response(serializer.data)
+    
 
 class PacketViewSet(
     viewsets.ModelViewSet

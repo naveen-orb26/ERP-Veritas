@@ -21,14 +21,12 @@ export default async function JobCardPage({
   const { id } = await params
 
   const jobCard = await getJobCard(id)
+  console.log(jobCard)
+  return (  
 
-  return (
+    <JobCardDetail jobCard={jobCard}/>
+    // <pre>{JSON.stringify(jobCard, null, 2)}</pre>
 
-    <JobCardDetail
-
-      jobCard={jobCard}
-
-    />
 
   )
 

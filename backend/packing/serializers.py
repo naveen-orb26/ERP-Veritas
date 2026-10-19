@@ -1,5 +1,5 @@
 from rest_framework import serializers
-
+from .services import ( complete_inspection_workflow,)
 from .models import (
     Inspection,
     Packet,
@@ -236,33 +236,30 @@ class InspectionCreateSerializer(
     ):
 
         validated_data["inspected_by"] = (
-
             self.context["request"].user
-
         )
 
         validated_data["status"] = "COMPLETED"
 
-        return super().create(
+        inspection = super().create(
             validated_data
         )
+
+        complete_inspection_workflow(
+            inspection
+        )
+
+        return inspection
     
+from rest_framework import serializers
 
-class InspectionListSerializer(
-    serializers.ModelSerializer
-):
+from .models import Inspection
 
-    order_number = serializers.SerializerMethodField()
 
-    customer_name = serializers.SerializerMethodField()
+class InspectionListSerializer(serializers.ModelSerializer):
 
-    product_name = serializers.CharField(
-        source="batch.production.product.product_name",
-        read_only=True,
-    )
-
-    job_card_number = serializers.CharField(
-        source="batch.production.job_card_number",
+    batch_id = serializers.IntegerField(
+        source="batch.id",
         read_only=True,
     )
 
@@ -271,73 +268,51 @@ class InspectionListSerializer(
         read_only=True,
     )
 
-    batch_quantity = serializers.IntegerField(
-        source="batch.planned_quantity",
+    job_card_number = serializers.CharField(
+        source="batch.production.job_card_number",
         read_only=True,
     )
 
-    packed_quantity = serializers.IntegerField(
-        source="packed_quantity",
+    order_number = serializers.CharField(
+        source="batch.production.production_request.sales_order_line.sales_order.order_number",
         read_only=True,
     )
 
-    remaining_to_pack = serializers.IntegerField(
-        source="remaining_to_pack",
+    customer_name = serializers.CharField(
+        source="batch.production.production_request.sales_order_line.sales_order.customer.company_name",
         read_only=True,
     )
+
+    status = serializers.CharField(
+        source="batch.status",
+        read_only=True,
+    )
+
+    yet_to_inspect = serializers.SerializerMethodField()
 
     class Meta:
 
         model = Inspection
 
         fields = [
-
             "id",
-
-            "status",
-
-            "inspection_date",
-
+            "batch_id",
             "batch_number",
-
             "job_card_number",
-
             "order_number",
-
             "customer_name",
-
-            "product_name",
-
-            "batch_quantity",
-
             "accepted_quantity",
-
             "rejected_quantity",
-
-            "packed_quantity",
-
-            "remaining_to_pack",
-
+            "yet_to_inspect",
+            "status",
         ]
 
-    def get_order_number(self, obj):
-
-        order = obj.sales_order
+    def get_yet_to_inspect(self, obj):
 
         return (
-            order.order_number
-            if order
-            else None
-        )
-
-    def get_customer_name(self, obj):
-
-        customer = obj.customer
-
-        return (
-            str(customer)
-            if customer
-            else None
+            obj.batch.planned_quantity
+            - obj.accepted_quantity
+            - obj.rejected_quantity
         )
     
 
@@ -483,6 +458,14 @@ class InspectionDetailSerializer(
 
             "completion_percentage": 100,
 
+            "remarks": obj.remarks,
+
+            "inspected_by": (
+                str(obj.inspected_by)
+                if obj.inspected_by
+                else None
+            ),
+
         }
 
     # ==========================================
@@ -592,6 +575,154 @@ class InspectionDetailSerializer(
             ),
 
         }
+    
+from rest_framework import serializers
+
+from production.models import ProductionBatch
+
+
+class InspectionPrefillSerializer(serializers.Serializer):
+
+    batch = serializers.SerializerMethodField()
+
+    job_card = serializers.SerializerMethodField()
+
+    sales_order = serializers.SerializerMethodField()
+
+    customer = serializers.SerializerMethodField()
+
+    product = serializers.SerializerMethodField()
+
+    production = serializers.SerializerMethodField()
+
+    inspection = serializers.SerializerMethodField()
+
+    def get_batch(self, obj):
+
+        return {
+
+            "id": obj.id,
+
+            "batch_number": obj.batch_number,
+
+        }
+
+    def get_job_card(self, obj):
+
+        production = obj.production
+
+        return {
+
+            "id": production.id,
+
+            "job_card_number": production.job_card_number,
+
+        }
+
+    def get_sales_order(self, obj):
+
+        request = obj.production.production_request
+
+        line = request.sales_order_line
+
+        order = line.sales_order if line else None
+
+        return {
+
+            "id": order.id if order else None,
+
+            "order_number": (
+                order.order_number
+                if order
+                else None
+            ),
+
+        }
+
+    def get_customer(self, obj):
+
+        request = obj.production.production_request
+
+        line = request.sales_order_line
+
+        order = line.sales_order if line else None
+
+        return {
+
+            "name": (
+                str(order.customer)
+                if order
+                else None
+            )
+
+        }
+
+    def get_product(self, obj):
+
+        product = obj.production.product
+
+        sample = getattr(
+            product,
+            "development_sample",
+            None
+        )
+
+        return {
+
+            "id": product.id,
+
+            "sr_number": product.sr_number,
+
+            "mid_code": (
+                sample.mid_code
+                if sample
+                else None
+            ),
+
+            "product_name": product.product_name,
+
+            "category": product.category,
+
+            "variant": product.size_or_variant,
+
+            "color": product.color,
+
+            "base_unit": product.base_unit,
+
+            "image": (
+                product.image.url
+                if product.image
+                else None
+            ),
+
+        }
+
+    def get_production(self, obj):
+
+        return {
+
+            "planned_quantity": obj.planned_quantity,
+
+            "machine_name": obj.machine_name,
+
+            "operator_name": obj.operator_name,
+
+            "shift": obj.shift,
+
+            "start_time": obj.start_time,
+
+            "end_time": obj.end_time,
+
+        }
+
+    def get_inspection(self, obj):
+
+        return {
+
+            "remaining_quantity": obj.remaining_for_inspection,
+
+        }
+
 
 class PacketSerializer(
     serializers.ModelSerializer

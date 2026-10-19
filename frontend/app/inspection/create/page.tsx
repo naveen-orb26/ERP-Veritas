@@ -1,5 +1,5 @@
 import InspectionForm
-  from "@/components/production/inspection-form"
+  from "@/components/inspection/inspection-form"
 
 export default async function
 CreateInspectionPage({

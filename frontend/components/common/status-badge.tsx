@@ -49,8 +49,15 @@ const STATUS_CONFIG: Record<
   PRODUCTION_COMPLETE: {
     label: "Production Complete",
     className:
-      "border-green-600 bg-green-900/20 text-green-400",
-    dot: "bg-green-400",
+      "border-yellow-600 bg-yellow-900/20 text-yellow-400",
+    dot: "bg-yellow-400",
+  },
+
+  INSPECTION_COMPLETE: {
+      label: "Inspection Complete",
+      className:
+          "bg-green-900/20 text-green-400 border-green-700",
+          dot: "bg-green-400",
   },
 
   COMPLETED: {

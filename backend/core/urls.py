@@ -27,6 +27,7 @@ from production.views import (
 
 from packing.views import (
     InspectionViewSet,
+    InspectionPrefillView,
     PacketViewSet,
 )
 
@@ -229,6 +230,7 @@ router.register(
     DevelopmentSampleViewSet,
 )
 
+
 # =====================================================
 # URL PATTERNS
 # =====================================================
@@ -289,6 +291,11 @@ urlpatterns = [
         "api/",
         include("purchases.urls"),
     ),
+    path(
+        "api/",
+        include("packing.urls"),
+    ),
+
 ]
 
 urlpatterns += static(

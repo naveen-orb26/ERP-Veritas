@@ -150,7 +150,7 @@ SIMPLE_JWT = {
     # =====================================================
 
     "ACCESS_TOKEN_LIFETIME":
-        timedelta(minutes=15),
+        timedelta(minutes=30),
 
     # =====================================================
     # REFRESH TOKEN

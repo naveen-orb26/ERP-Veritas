@@ -10,6 +10,8 @@ import ActionCard from "./action-card"
 
 import ProductionDetailsCard from "./production-details-card"
 
+import InspectionCard from "@/components/inspection/inspection-card"
+
 type Props = {
 
   batch: any
@@ -72,6 +74,10 @@ export default function BatchDetail({
 
         batch={batch}
 
+      />
+
+      <InspectionCard
+          batch={batch}
       />
 
       <ActionCard
