@@ -35,7 +35,7 @@ uid = uuid.uuid4().hex[:6]
 # Setup test user and client
 user, _ = User.objects.get_or_create(
     email=f"tester_{uid}@veritas.com",
-    defaults={"role": "employee", "is_staff": True}
+    defaults={"role": "staff", "is_staff": True}
 )
 user.set_password("pass123")
 user.save()

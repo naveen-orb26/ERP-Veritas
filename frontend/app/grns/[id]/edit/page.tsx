@@ -1,3 +1,5 @@
+import { requireAuth } from "@/lib/auth/require-auth"
+import { canSeePrices } from "@/lib/auth/roles"
 import Link
 from "next/link"
 
@@ -41,6 +43,12 @@ EditGRNPage({
 
   const { id } =
     await params
+
+  const user =
+    await requireAuth()
+
+  const showPrices =
+    canSeePrices(user.role)
 
   const [
 
@@ -131,6 +139,8 @@ EditGRNPage({
       >
 
             <GRNForm
+
+          showPrices={showPrices}
 
 
       grn={

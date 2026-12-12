@@ -1,3 +1,5 @@
+import { requireAuth } from "@/lib/auth/require-auth"
+import { canSeePrices } from "@/lib/auth/roles"
 import Link
 from "next/link"
 
@@ -43,6 +45,12 @@ type Props = {
     
   const { po } =
   await searchParams
+
+  const user =
+    await requireAuth()
+
+  const showPrices =
+    canSeePrices(user.role)
 
   let purchaseOrder = null
 
@@ -142,6 +150,8 @@ type Props = {
       >
 
         <GRNForm
+
+          showPrices={showPrices}
 
           purchaseOrder={
             purchaseOrder

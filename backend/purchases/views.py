@@ -1,3 +1,4 @@
+from core.permissions import RoleAccess
 from rest_framework import viewsets
 
 from rest_framework.decorators import (
@@ -33,6 +34,14 @@ class PurchaseOrderViewSet(
 
     viewsets.ModelViewSet
 ):
+
+    permission_classes = [RoleAccess]
+    read_role = "staff"
+    write_role = "manager"
+    action_roles = {
+        "approve": "manager",
+        "cancel": "manager",
+    }
 
     queryset = (
 

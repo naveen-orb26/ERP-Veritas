@@ -26,7 +26,7 @@ class InvoicingPaymentBackendTests(TestCase):
         self.employee_user = User.objects.create_user(
             email="emp1@example.com",
             password="password123",
-            role="employee"
+            role="staff"
         )
 
         self.client = APIClient()

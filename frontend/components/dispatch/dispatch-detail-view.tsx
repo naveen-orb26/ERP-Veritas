@@ -19,9 +19,11 @@ import { getInvoices, type SalesInvoice } from "@/lib/api/invoicing-client"
 interface Props {
   dispatch: DispatchInfo
   initialInvoices: SalesInvoice[]
+  /** Invoice drafts carry prices: manager and above (P2-A). */
+  canManageInvoices: boolean
 }
 
-export default function DispatchDetailView({ dispatch, initialInvoices }: Props) {
+export default function DispatchDetailView({ dispatch, initialInvoices, canManageInvoices }: Props) {
   const router = useRouter()
   const [dispatchData, setDispatchData] = useState<DispatchInfo>(dispatch)
   const [invoices, setInvoices] = useState<SalesInvoice[]>(initialInvoices)
@@ -246,7 +248,7 @@ export default function DispatchDetailView({ dispatch, initialInvoices }: Props)
             )}
 
             {/* Step 2: DISPATCHED or DELIVERED -> Generate Invoice Draft for remaining unbilled units */}
-            {(isDispatched || isDelivered) && uninvoicedTotal > 0 && (
+            {canManageInvoices && (isDispatched || isDelivered) && uninvoicedTotal > 0 && (
               <button
                 type="button"
                 onClick={() => setShowInvoiceModal(true)}
@@ -364,14 +366,16 @@ export default function DispatchDetailView({ dispatch, initialInvoices }: Props)
       {/* ================================================= */}
       {/* INVOICE DRAFTS FOR TALLY */}
       {/* ================================================= */}
-      <InvoiceDraftsCard
-        dispatch={dispatchData}
-        invoices={invoices}
-        onChanged={async (message) => {
-          setActionSuccess(null)
-          await reloadInvoicing(message)
-        }}
-      />
+      {canManageInvoices && (
+        <InvoiceDraftsCard
+          dispatch={dispatchData}
+          invoices={invoices}
+          onChanged={async (message) => {
+            setActionSuccess(null)
+            await reloadInvoicing(message)
+          }}
+        />
+      )}
 
       {/* ================================================= */}
       {/* DISPATCH ITEMS BREAKDOWN */}

@@ -1,3 +1,4 @@
+from core.permissions import RoleAccess
 from rest_framework import viewsets
 
 from rest_framework.permissions import (
@@ -38,9 +39,18 @@ class SalesOrderViewSet(
     viewsets.ModelViewSet
 ):
 
-    permission_classes = [
-        IsAuthenticated
-    ]
+    permission_classes = [RoleAccess]
+    read_role = "staff"
+    write_role = "manager"
+    action_roles = {
+        "confirm": "manager",
+        "hold": "manager",
+        "resume": "manager",
+        "cancel": "manager",
+        "mark_in_production": "staff",
+        "mark_qc_pending": "staff",
+        "mark_ready_dispatch": "staff",
+    }
 
     queryset = (
         SalesOrder.objects
@@ -403,9 +413,9 @@ class SalesOrderLineViewSet(
     viewsets.ReadOnlyModelViewSet
 ):
 
-    permission_classes = [
-        IsEmployee
-    ]
+    permission_classes = [RoleAccess]
+    read_role = "staff"
+    write_role = "manager"
 
     queryset = (
         SalesOrderLine.objects
@@ -647,6 +657,10 @@ from django.db.models import F
 class PendingSalesOrderLineViewSet(
     viewsets.ReadOnlyModelViewSet
 ):
+
+    permission_classes = [RoleAccess]
+    read_role = "staff"
+    write_role = "manager"
 
     serializer_class = (
         SalesOrderLineSerializer

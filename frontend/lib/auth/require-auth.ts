@@ -2,6 +2,8 @@ import { cookies } from "next/headers"
 
 import { redirect } from "next/navigation"
 
+import { hasRole, type Role } from "@/lib/auth/roles"
+
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL
 
@@ -36,4 +38,24 @@ export async function requireAuth() {
   }
 
   return response.json()
+}
+
+export interface CurrentUser {
+  id?: number
+  email: string
+  role: string
+}
+
+/**
+ * Server-side gate for pages that need a minimum role. Users below it are
+ * sent home with a notice; the backend still enforces every API call.
+ */
+export async function requireRole(minimum: Role): Promise<CurrentUser> {
+  const user: CurrentUser = await requireAuth()
+
+  if (!hasRole(user.role, minimum)) {
+    redirect(`/?denied=${minimum}`)
+  }
+
+  return user
 }

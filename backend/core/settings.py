@@ -43,6 +43,15 @@ REST_FRAMEWORK = {
         "rest_framework.permissions.IsAuthenticated",
 
     ),
+
+    # Strips prices/amounts from responses for staff (core/renderers.py).
+    "DEFAULT_RENDERER_CLASSES": (
+
+        "core.renderers.RoleAwareJSONRenderer",
+
+        "rest_framework.renderers.BrowsableAPIRenderer",
+
+    ),
 }
 # Application definition
 

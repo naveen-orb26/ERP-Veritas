@@ -13,6 +13,12 @@ import {
 }
 from "@/components/grns/grn-actions"
 
+import { requireAuth } from "@/lib/auth/require-auth"
+
+import { canDecide, canSeePrices } from "@/lib/auth/roles"
+
+import { formatMoney } from "@/lib/format-money"
+
 export default async function
 GRNDetailPage({
 
@@ -31,6 +37,13 @@ GRNDetailPage({
 
   const grn =
     await getGRNServer(id)
+
+  const user =
+    await requireAuth()
+
+  // Costs come from the PO and are manager+; approval is manager+ (P2-A).
+  const showPrices =
+    canSeePrices(user.role)
 
 
     async function handleApprove() {
@@ -243,12 +256,14 @@ GRNDetailPage({
       "
     >
 
+      {canDecide(user.role) && (
       <GRNActions
 
         id={grn.id}
 
         status={grn.status}
       />
+      )}
 
       {
         grn.status ===
@@ -679,15 +694,15 @@ GRNDetailPage({
                       </td>
 
                       <td className="px-4 py-4 text-sm">
-                        {line.unit_cost}
+                        {formatMoney(line.unit_cost)}
                       </td>
 
                       <td className="px-4 py-4 text-sm">
-                        {line.tax_amount}
+                        {formatMoney(line.tax_amount)}
                       </td>
 
                       <td className="px-4 py-4 text-sm font-semibold">
-                        {lineTotal.toFixed(2)}
+                        {showPrices ? lineTotal.toFixed(2) : "—"}
                       </td>
 
                       <td className="px-4 py-4 text-sm">

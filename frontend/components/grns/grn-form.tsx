@@ -26,6 +26,9 @@ type GRNFormProps = {
   materialSources: any[]
 
   warehouses: any[]
+
+  /** Staff record quantities only; cost comes from the PO (P2-A). */
+  showPrices?: boolean
 }
 
 
@@ -41,6 +44,8 @@ GRNForm({
   materialSources,
 
   warehouses,
+
+  showPrices = true,
 }: GRNFormProps) {
 
   const router =
@@ -1075,8 +1080,10 @@ GRNForm({
                         min="0"
                         step="0.0001"
                         value={
-                          line.unit_cost
+                          showPrices ? line.unit_cost : ""
                         }
+                        disabled={!showPrices}
+                        placeholder={showPrices ? undefined : "From purchase order"}
                         onChange={(e) =>
                           handleLineChange(
 
@@ -1273,9 +1280,11 @@ GRNForm({
                       <input
                         readOnly
                         value={
-                          Number(
-                            line.tax_amount
-                          ).toFixed(2)
+                          showPrices
+                            ? Number(
+                                line.tax_amount
+                              ).toFixed(2)
+                            : "—"
                         }
                         className="
                           w-full
@@ -1312,7 +1321,7 @@ GRNForm({
                       <input
                         readOnly
                         value={
-                          lineTotal.toFixed(2)
+                          showPrices ? lineTotal.toFixed(2) : "—"
                         }
                         className="
                           w-full

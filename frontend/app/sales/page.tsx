@@ -6,8 +6,22 @@ import {
 
 } from "@/lib/api/sales-server"
 
+import { requireAuth } from "@/lib/auth/require-auth"
+
+import { canDecide, canSeePrices } from "@/lib/auth/roles"
+
 export default async function
 SalesPage() {
+
+  const user =
+    await requireAuth()
+
+  // Staff see orders and quantities; prices and order entry are manager+.
+  const showPrices =
+    canSeePrices(user.role)
+
+  const canCreate =
+    canDecide(user.role)
 
   const salesOrders =
     await getSalesOrders()
@@ -56,6 +70,7 @@ SalesPage() {
 
         </div>
 
+        {canCreate && (
         <Link
 
           href="/sales/create"
@@ -73,6 +88,7 @@ SalesPage() {
         >
           Create Sales Order
         </Link>
+        )}
 
       </div>
 
@@ -176,6 +192,7 @@ SalesPage() {
                 Status
               </th>
 
+              {showPrices && (
               <th
                 className="
                   px-4
@@ -188,6 +205,7 @@ SalesPage() {
               >
                 Total
               </th>
+              )}
 
             </tr>
 
@@ -379,6 +397,7 @@ SalesPage() {
 
                     {/* TOTAL */}
 
+                    {showPrices && (
                     <td
                       className="
                         px-4
@@ -395,6 +414,7 @@ SalesPage() {
                       }
 
                     </td>
+                    )}
 
                   </tr>
                 )

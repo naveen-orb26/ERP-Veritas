@@ -1,3 +1,4 @@
+from core.permissions import RoleAccess
 from rest_framework import viewsets
 
 from rest_framework.decorators import action
@@ -72,13 +73,9 @@ class InspectionViewSet(
 
 
 
-    permission_classes = [
-
-        IsEmployee
-
-    ]
-
-
+    permission_classes = [RoleAccess]
+    read_role = "staff"
+    write_role = "staff"
 
     queryset = (
 
@@ -462,6 +459,10 @@ class InspectionPrefillView(APIView):
 
 
 
+    permission_classes = [RoleAccess]
+    read_role = "staff"
+    write_role = "staff"
+
     def get(self, request):
 
 
@@ -610,13 +611,12 @@ class PacketViewSet(
 
 
 
-    permission_classes = [
-
-        IsEmployee
-
-    ]
-
-
+    permission_classes = [RoleAccess]
+    read_role = "staff"
+    write_role = "staff"
+    action_roles = {
+        "send_to_rework": "manager",
+    }
 
     queryset = (
 
@@ -1096,13 +1096,9 @@ class ScrapLogViewSet(
 
 
 
-    permission_classes = [
-
-        IsEmployee
-
-    ]
-
-
+    permission_classes = [RoleAccess]
+    read_role = "staff"
+    write_role = "staff"
 
     queryset = (
 

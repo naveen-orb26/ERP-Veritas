@@ -28,6 +28,7 @@ import {
 
 import { useUI } from "@/providers/ui-provider"
 import { cn } from "@/lib/utils"
+import { canViewAnalytics } from "@/lib/auth/roles"
 
 export interface NavItem {
   title: string
@@ -163,8 +164,26 @@ export const navigationGroups: NavGroup[] = [
   },
 ]
 
-export function Sidebar() {
+/**
+ * Navigation for a role. Every operational area stays visible (the backend
+ * limits what each role may change); the overview entry is the analytics
+ * dashboard for board/admin and a role workspace for everyone else.
+ */
+export function getNavigationGroups(role?: string): NavGroup[] {
+  if (canViewAnalytics(role)) {
+    return navigationGroups
+  }
+  return navigationGroups.map((group) => ({
+    ...group,
+    items: group.items.map((item) =>
+      item.href === "/" ? { ...item, title: "Home" } : item
+    ),
+  }))
+}
+
+export function Sidebar({ role }: { role?: string }) {
   const { sidebarCollapsed, toggleSidebar } = useUI()
+  const groups = getNavigationGroups(role)
   const pathname = usePathname()
 
   const isItemActive = (href: string) => {
@@ -238,7 +257,7 @@ export function Sidebar() {
 
       {/* Middle Navigation - Scrollable Area */}
       <div className="relative z-10 flex-1 overflow-y-auto overflow-x-hidden px-3 py-4 sidebar-scroll space-y-5">
-        {navigationGroups.map((group) => (
+        {groups.map((group) => (
           <div key={group.section} className="space-y-1">
             {/* Section Heading or Minimal Divider */}
             {sidebarCollapsed ? (

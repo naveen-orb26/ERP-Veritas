@@ -1,3 +1,4 @@
+from core.permissions import RoleAccess
 from django.shortcuts import render
 
 from rest_framework import viewsets
@@ -18,9 +19,9 @@ class ProductViewSet(
     viewsets.ModelViewSet
 ):
 
-    permission_classes = [
-        IsAuthenticated
-    ]
+    permission_classes = [RoleAccess]
+    read_role = "staff"
+    write_role = "manager"
 
     queryset = (
         Product.objects

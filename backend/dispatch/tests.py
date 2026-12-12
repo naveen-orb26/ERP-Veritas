@@ -24,10 +24,16 @@ class DispatchApiLifecycleTests(TestCase):
 
     def setUp(self):
         self.user = User.objects.create_user(
-            email="dispatch.staff@example.com", password="password123", role="employee"
+            email="dispatch.staff@example.com", password="password123", role="staff"
         )
         self.client = APIClient()
         self.client.force_authenticate(user=self.user)
+        # Invoice drafts carry prices: manager and above only.
+        self.manager = User.objects.create_user(
+            email="dispatch.manager@example.com", password="password123", role="manager"
+        )
+        self.manager_client = APIClient()
+        self.manager_client.force_authenticate(user=self.manager)
 
         customer = Customer.objects.create(
             name="Flow Garments",
@@ -98,7 +104,7 @@ class DispatchApiLifecycleTests(TestCase):
         self.assertEqual(Packet.objects.filter(sales_order_line=self.line, status="AVAILABLE").count(), 2)
         self.line.refresh_from_db()
         self.assertEqual(self.line.dispatched_quantity, 0)
-        res = self.client.post(f"/api/dispatch/{dispatch_id}/generate-invoice/", {}, format="json")
+        res = self.manager_client.post(f"/api/dispatch/{dispatch_id}/generate-invoice/", {}, format="json")
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
 
         # Confirm Dispatch ships the goods.
@@ -112,8 +118,10 @@ class DispatchApiLifecycleTests(TestCase):
         self.assertEqual(self.line.fulfilment_status, "FULFILLED")
         self.assertEqual(self.order.status, "DISPATCHED")
 
-        # Invoice draft for Tally.
+        # Invoice draft for Tally: staff may not, a manager may.
         res = self.client.post(f"/api/dispatch/{dispatch_id}/generate-invoice/", {}, format="json")
+        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+        res = self.manager_client.post(f"/api/dispatch/{dispatch_id}/generate-invoice/", {}, format="json")
         self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
         self.assertEqual(res.data["total_amount"], "200.00")
 

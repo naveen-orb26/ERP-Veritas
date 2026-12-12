@@ -15,6 +15,7 @@ import { motion, AnimatePresence } from "framer-motion"
 import { logoutUser } from "@/lib/api/auth"
 
 import { MobileSidebar } from "@/components/layout/mobile-sidebar"
+import { roleLabel } from "@/lib/auth/roles"
 
 type TopbarProps = {
 
@@ -76,7 +77,7 @@ export function Topbar({
           "
         >
 
-          <MobileSidebar />
+          <MobileSidebar role={user.role} />
 
           <div>
 
@@ -197,7 +198,7 @@ export function Topbar({
                   "
                 />
 
-                {user.role}
+                {roleLabel(user.role)}
 
               </div>
 
@@ -281,7 +282,7 @@ export function Topbar({
                       text-lime-400
                     "
                   >
-                    {user.role}
+                    {roleLabel(user.role)}
                   </p>
 
                 </div>

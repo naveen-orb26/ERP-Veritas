@@ -1,3 +1,4 @@
+from core.permissions import RoleAccess
 from django.shortcuts import render
 
 from rest_framework import viewsets
@@ -32,6 +33,10 @@ class MaterialSourceViewSet(
     viewsets.ModelViewSet
 ):
 
+    permission_classes = [RoleAccess]
+    read_role = "staff"
+    write_role = "manager"
+
     queryset = (
 
         MaterialSource.objects
@@ -61,6 +66,10 @@ class RawMaterialViewSet(
 
     viewsets.ModelViewSet
 ):
+
+    permission_classes = [RoleAccess]
+    read_role = "staff"
+    write_role = "manager"
 
     queryset = (
         RawMaterial.objects
@@ -96,6 +105,10 @@ class RawMaterialInventoryViewSet(
 
     viewsets.ReadOnlyModelViewSet
 ):
+
+    permission_classes = [RoleAccess]
+    read_role = "staff"
+    write_role = "manager"
 
     queryset = (
 

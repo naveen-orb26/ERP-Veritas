@@ -1,3 +1,4 @@
+from core.permissions import RoleAccess
 from packing.serializers import PackReservedStockRequestSerializer
 
 from packing.services import pack_reserved_stock_packet_service
@@ -52,9 +53,14 @@ class FinishedStockPacketViewSet(
 
 
 
-    permission_classes = [IsEmployee]
-
-
+    permission_classes = [RoleAccess]
+    read_role = "staff"
+    write_role = "manager"
+    action_roles = {
+        "allocate_to_order": "manager",
+        "pack_reserved": "staff",
+        "send_to_rework": "manager",
+    }
 
     queryset = (
 
@@ -224,9 +230,9 @@ class FinishedStockMovementViewSet(
 
 
 
-    permission_classes = [IsEmployee]
-
-
+    permission_classes = [RoleAccess]
+    read_role = "staff"
+    write_role = "manager"
 
     queryset = (
 
@@ -267,7 +273,15 @@ from .services import (
 
 
 class StockReworkOperationViewSet(viewsets.ModelViewSet):
-    permission_classes = [IsEmployee]
+    permission_classes = [RoleAccess]
+    read_role = "staff"
+    write_role = "manager"
+    action_roles = {
+        "record_loss": "staff",
+        "complete_qc": "staff",
+        "lineage": "staff",
+    }
+
     http_method_names = ["get", "post", "head", "options"]
     queryset = (
         StockReworkOperation.objects

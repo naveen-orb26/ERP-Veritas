@@ -1,3 +1,4 @@
+from core.permissions import RoleAccess
 from rest_framework import status
 
 from rest_framework.decorators import action
@@ -40,6 +41,10 @@ class WarehouseViewSet(
     ModelViewSet
 ):
 
+    permission_classes = [RoleAccess]
+    read_role = "staff"
+    write_role = "manager"
+
     queryset = (
         Warehouse.objects.all()
         .order_by("warehouse_name")
@@ -56,6 +61,10 @@ class WarehouseViewSet(
 class StockLedgerViewSet(
     ModelViewSet
 ):
+
+    permission_classes = [RoleAccess]
+    read_role = "staff"
+    write_role = "manager"
 
     queryset = (
         StockLedger.objects

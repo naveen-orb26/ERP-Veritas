@@ -1,3 +1,4 @@
+from core.permissions import RoleAccess
 from django.db import transaction
 from django.utils import timezone
 from rest_framework.decorators import action
@@ -29,7 +30,9 @@ class ProductionRequestViewSet(
     viewsets.ModelViewSet
 ):
 
-    permission_classes = [IsEmployee]
+    permission_classes = [RoleAccess]
+    read_role = "staff"
+    write_role = "manager"
 
     queryset = (
         ProductionRequest.objects
@@ -93,9 +96,9 @@ class ProductionViewSet(
     viewsets.ModelViewSet
 ):
 
-    permission_classes = [
-        IsEmployee
-    ]
+    permission_classes = [RoleAccess]
+    read_role = "staff"
+    write_role = "manager"
 
     def perform_create(self, serializer):
 
@@ -179,7 +182,9 @@ class ProductionBatchViewSet(
     viewsets.ModelViewSet
 ):
 
-    permission_classes = [IsEmployee]
+    permission_classes = [RoleAccess]
+    read_role = "staff"
+    write_role = "staff"
 
     queryset = (
 
@@ -408,7 +413,9 @@ class BatchStageViewSet(
     viewsets.ModelViewSet
 ):
 
-    permission_classes = [IsEmployee]
+    permission_classes = [RoleAccess]
+    read_role = "staff"
+    write_role = "staff"
 
     queryset = (
 

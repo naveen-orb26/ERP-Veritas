@@ -15,9 +15,18 @@ import {
 
 } from "@/lib/api/purchase-orders-server"
 
+import { requireAuth } from "@/lib/auth/require-auth"
+
+import { canDecide } from "@/lib/auth/roles"
+
+import { formatMoney } from "@/lib/format-money"
+
 
 export default async function
 PurchaseOrdersPage() {
+
+  const user =
+    await requireAuth()
 
   const purchaseOrders =
 
@@ -118,6 +127,7 @@ PurchaseOrdersPage() {
 
         {/* Create Button */}
 
+        {canDecide(user.role) && (
         <Link
 
           href="/purchase-orders/create"
@@ -150,6 +160,7 @@ PurchaseOrdersPage() {
           Create PO
 
         </Link>
+        )}
 
       </div>
 
@@ -441,13 +452,7 @@ PurchaseOrdersPage() {
                       font-medium
                     "
                   >
-                    ₹
-                    {
-                      Number(
-                        purchaseOrder
-                          .grand_total
-                      ).toLocaleString()
-                    }
+                    {formatMoney(purchaseOrder.grand_total)}
                   </td>
 
                   <td

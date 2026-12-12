@@ -36,7 +36,7 @@ class TallyInvoiceDraftTests(TestCase):
 
     def setUp(self):
         self.user = User.objects.create_user(
-            email="dispatcher@example.com", password="password123", role="employee"
+            email="accounts.manager@example.com", password="password123", role="manager"
         )
         self.client = APIClient()
         self.client.force_authenticate(user=self.user)

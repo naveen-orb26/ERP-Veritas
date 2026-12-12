@@ -1,25 +1,7 @@
-from rest_framework.permissions import BasePermission
+"""Reporting is analytics: board and admin only (see core/permissions.py)."""
 
+from core.permissions import IsBoardOrAbove, IsManagerOrAbove
 
-class IsOwnerOrAdmin(BasePermission):
+IsOwnerOrAdmin = IsBoardOrAbove
 
-    def has_permission(self, request, view):
-
-        if not request.user.is_authenticated:
-            return False
-
-        return request.user.role in [
-            "owner",
-            "admin"
-        ]
-    
-class IsManagerOrAbove(BasePermission):
-
-    def has_permission(self, request, view):
-
-        return request.user.role in [
-            "manager",
-            "owner",
-            "admin"
-        ]
-    
+__all__ = ["IsOwnerOrAdmin", "IsBoardOrAbove", "IsManagerOrAbove"]

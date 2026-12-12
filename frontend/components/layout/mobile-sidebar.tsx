@@ -12,11 +12,12 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet"
-import { navigationGroups } from "@/components/layout/sidebar"
+import { getNavigationGroups } from "@/components/layout/sidebar"
 import { cn } from "@/lib/utils"
 
-export function MobileSidebar() {
+export function MobileSidebar({ role }: { role?: string }) {
   const [open, setOpen] = useState(false)
+  const groups = getNavigationGroups(role)
   const pathname = usePathname()
 
   const isItemActive = (href: string) => {
@@ -67,7 +68,7 @@ export function MobileSidebar() {
 
           {/* Navigation with smooth scroll */}
           <div className="flex-1 overflow-y-auto overflow-x-hidden p-4 sidebar-scroll space-y-6">
-            {navigationGroups.map((group) => (
+            {groups.map((group) => (
               <div key={group.section} className="space-y-1">
                 <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 select-none">
                   {group.section}

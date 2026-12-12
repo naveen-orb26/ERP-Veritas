@@ -22,8 +22,8 @@ This section was written after a full read of the actual code. Where it conflict
 - **D2 — Rate is fixed on the Sales Order line.** On a draft, only quantity is adjustable, and only within the dispatched-but-not-yet-invoiced quantity. Excess or short quantities relative to the order are already captured by what was actually dispatched (with Option A approval for excess).
 - **D3 — Payments are not tracked in the ERP for now.** The P1-B1 payment backend stays in place but unused; no payment UI is built. A payment module may be added later.
 - **D4 — Everything operational is logged in the ERP** (sales, quantities, production, inspection, packing, stock, dispatch, invoice drafts) and should be available as analytics at "fingertips" level.
-- **D5 — Analytics and management data are visible only to `owner` and `admin`.**
-- **D6 — Hierarchical role control is required across the ERP.** Roles in code: `owner`, `admin`, `manager`, `employee` (see `users/models.py`). The exact per-module permission matrix is pending owner confirmation; do not invent one.
+- **D5 — Analytics and management data are visible only to `board` and `admin`.**
+- **D6 — Hierarchical role control (approved 12 Dec 2026).** Roles: `admin` > `board` > `manager` > `staff`. Admin: everything incl. user management (admin only). Board: monitors statistics and company performance (plus everything a manager can do). Manager: most decisions (approvals incl. PO approval, prices, orders, invoice drafts). Staff: full data entry across operations; no analytics and no prices. Matrix in §17 P2-A.
 - **D7 — Invoice PDF, payment reminders and credit terms are handled in Tally** and are out of ERP scope unless re-opened by the owner.
 
 ## 0.2 Verified State of the Code
@@ -32,7 +32,7 @@ This section was written after a full read of the actual code. Where it conflict
 - After P1-T1: **160 backend tests pass** (147 + 13 in `invoicing/tests_tally_drafts.py`), `tsc` clean, ESLint clean on changed files, `npm run build` succeeds. The test run no longer touches the dev DB.
 - After the dispatch-continuity fix (12 Dec 2026): **163 backend tests pass** (+3 in `dispatch/tests.py`), `tsc` clean, `npm run build` succeeds. `components/dispatch/dispatch-form.tsx` has 13 pre-existing ESLint errors (`any`, setState in effect); not touched while Dispatch is frozen.
 - **Dev DB cleaned (12 Dec 2026).** Backup: `backend/backups/db_before_cleanup_2026-12-12_21-16.sqlite3`. Removed all records created by the old import-time scripts (1,228 sales orders, 36 customers, 65 products, 31 users and their production/inspection/packet/dispatch/invoice chains). Kept: sales orders `SO-2026-00001`–`00026` (customers Oneplus, Arvind; products 1–6) and their chains, all purchase/raw-material/recipe/GRN/inventory data, users `admin@example.com` and `auditor@vrt.com`. FK and integrity checks clean.
-- **Local test users:** `python manage.py seed_dev_users` creates `owner|admin|manager|employee@veritas.test`; passwords are generated into `backend/dev_test_users.local.json` (git-ignored). Refuses to run with `DEBUG=False`.
+- **Local test users:** `python manage.py seed_dev_users` creates `admin|board|manager|staff@veritas.test`; passwords are generated into `backend/dev_test_users.local.json` (git-ignored). Refuses to run with `DEBUG=False`.
 - **Run locally:** `.claude/launch.json` defines `backend` (runserver :8000) and `frontend` (next dev :3000).
 - **End-to-end verified (12 Dec 2026):** order → production request → job card → batch (4 stages) → inspection (980 accepted / 20 rejected) → packets → dispatch #1 via API, dispatch #2 in the browser: Prepare → Confirm Dispatch → invoice draft → adjust 490→400 → Mark Entered in Tally → draft remaining 90 → Confirm Delivery. Order correctly stays `PARTIALLY_DISPATCHED` (980 of 1,000; shortage visible). No console errors. Test order `SO-2026-00027` remains in the dev DB.
 - Known API quirk (not changed): `POST /api/sales-orders/` returns the input fields without `id`, and the list serializer has no `remarks`.
@@ -44,7 +44,7 @@ This section was written after a full read of the actual code. Where it conflict
 ## 0.3 Discrepancies Found Between Older Docs and Code
 
 1. **Activity log coverage is minimal.** `log_activity` is called only from invoice/payment views. Sales, production, inspection, packing, stock, rework and dispatch write no activity log entries.
-2. **Dashboard overview (`/api/dashboard/overview/`) is `AllowAny`** (readable without login), returns a hardcoded "efficiency 98.2", and counts open lines against the original `quantity` instead of `effective_fulfilment_target`.
+2. **Dashboard overview (`/api/dashboard/overview/`) was `AllowAny`** (now board/admin only, P2-A), returns a hardcoded "efficiency 98.2", and counts open lines against the original `quantity` instead of `effective_fulfilment_target`.
 3. **`reporting` app views exist but are not routed** in `core/urls.py`; they are unreachable dead code.
 4. **Invoice amounts (before P1-T1)** were `dispatched qty × unit_price` only: no GST, and `agreed_excess_unit_price` ignored.
 5. **Manual invoice API (before P1-T1)** bypassed the dispatched-quantity cap (item serializer did not accept `dispatch_item`), allowed invoices with no dispatch, crashed when `sales_order` was null, and let any logged-in user create/edit invoices.
@@ -975,8 +975,34 @@ Draft generation from dispatch with order rate, excess rate and GST; quantity ad
 `/invoices` page: drafts pending Tally entry first, filters (customer, sales order, dispatch, draft status), totals from backend values only, link to dispatch, "Mark entered in Tally" from the list. Sidebar entry. Visibility follows P2-A.
 
 ### P2-A — Role Hierarchy and Access Control
-**Status: PLANNED; NEEDS OWNER-CONFIRMED PERMISSION MATRIX**
-Owner asked for four roles: **admin, board, manager, staff**, split by sensitivity. A proposed matrix was presented on 12 Dec 2026 and is **awaiting approval** — do not implement until approved. Proposal: rename `owner`→`board`, `employee`→`staff` (data migration); admin = everything incl. user management; board = all business data, analytics, activity log, commercial approvals; manager = operations + commercial (prices, sales orders, surplus/shortage decisions, invoice drafts), no analytics; staff = shop-floor (batches, inspection, packing, prepare/confirm dispatch, delivery, GRN receipt), no prices. Then apply backend permissions per module (`core/permissions.py`), close `AllowAny` on the dashboard, gate frontend routes/menu by role, tests per role.
+**Status: IMPLEMENTED 12 Dec 2026 (owner-approved matrix); awaiting final review**
+
+Roles (`users.User.role`, highest first): **admin > board > manager > staff**. Migration `users.0002_role_hierarchy_board_staff` renamed `owner`→`board`, `employee`→`staff` and set every superuser to `admin`. Default role is `staff`. A higher role always includes everything below it.
+
+| Area | Admin | Board | Manager | Staff |
+|---|---|---|---|---|
+| Users and roles (Django admin; no ERP UI yet) | ✓ | – | – | – |
+| Customers, products, recipes, vendors, raw materials, warehouses | edit | edit | edit | view |
+| Sales orders (create/edit/confirm/hold/resume/cancel, prices) | ✓ | ✓ | ✓ | view, **no prices** |
+| Customer decisions (resolve-surplus, resolve-shortage, production closure/reopen) | ✓ | ✓ | ✓ | – |
+| Production requests and job cards | ✓ | ✓ | ✓ | view |
+| Batches/stages, inspection, scrap resolution, packet generation, packing | ✓ | ✓ | ✓ | ✓ |
+| Stock allocation to an order; starting/cancelling rework | ✓ | ✓ | ✓ | – (rework loss/QC steps: ✓) |
+| Dispatch: prepare, confirm, delivery | ✓ | ✓ | ✓ | ✓ |
+| Tally invoice drafts (incl. `POST /dispatch/{id}/generate-invoice/`) | ✓ | ✓ | ✓ | – |
+| Purchase orders: create/edit/approve/cancel | ✓ | ✓ | ✓ | view, no prices |
+| GRN: record/edit drafts | ✓ | ✓ | ✓ | ✓ (cost taken from the PO) |
+| GRN approve/cancel; editing a non-draft GRN | ✓ | ✓ | ✓ | – |
+| Development samples: create/edit | ✓ | ✓ | ✓ | ✓; approve/reject manager+ |
+| Statistics, analytics, dashboard, reporting | ✓ | ✓ | – | – |
+
+Implementation:
+- `core/permissions.py` — `ROLE_RANK`, `has_role`, `can_see_prices`, and `RoleAccess`, configured per view with `read_role`, `write_role` and `action_roles`. Every viewset uses it; legacy names (`IsEmployee`, `ManagerOrAbove`, `FinancialAccess`…) map onto the hierarchy. The dashboard is now `board`+ (was `AllowAny`).
+- `core/renderers.py` — `RoleAwareJSONRenderer` (global default) strips money fields (`unit_price`, `line_total`, `total_amount`, `rate`, `amount`, `unit_cost`, GST amounts…) from every response for staff, recursively. Exact key match; quantities and GST % untouched.
+- `grn/serializers.py` — for staff, `unit_cost` always comes from the matching PO line and `status` is ignored (approval only via the manager action); staff cannot edit a non-draft GRN.
+- Frontend: `lib/auth/roles.ts` (mirrors the ranks), `requireRole()` in `lib/auth/require-auth.ts`, manager-only `layout.tsx` gates on every create/edit route of manager-owned modules (redirect to `/?denied=manager` with a notice), role-aware sidebar ("Dashboard" for board/admin, "Home" workspace for others), and staff views without prices or manager actions (sales list/detail, dispatch detail, PO list/detail, GRN detail/form). `lib/format-money.ts` shows "—" for hidden amounts. The dashboard fetch now sends the session cookie.
+- Tests: `core/tests_roles.py` (12 tests: hierarchy, dashboard, no price leaks for staff, order decisions, masters, production planning, PO/GRN approval, invoice drafts, GRN cost-from-PO).
+- Not done / follow-ups: no ERP user-management screen (Django admin only); activity-log viewer is P2-B; unrouted `reporting` views are not wired; Django admin access still depends on `is_staff`, not role.
 
 ### P2-B — Activity Log Coverage
 **Status: PLANNED**
@@ -1173,7 +1199,7 @@ The following must not be forgotten:
 3. `proxy.ts` is the Next.js 16 convention; do not apply outdated middleware assumptions.
 4. The Produced metric in an earlier frontend audit may not represent actual accepted production. Review its semantic definition.
 5. The frontend packet client may contain obsolete `MOVE_TO_STOCK` typing. Verify and clean in a separately authorised stage.
-6. Dashboard overview is unauthenticated and partly mocked (§0.3 item 2).
+6. Dashboard overview is partly mocked (§0.3 item 2); access fixed in P2-A.
 7. `reporting` views are not routed (§0.3 item 3).
 8. Company state hardcoded to Karnataka (§0.3 item 7).
 9. Recipe → JobCardMaterial quantities are not scaled by planned quantity (§0.3 item 8).
@@ -1181,6 +1207,7 @@ The following must not be forgotten:
 11. `SalesOrder.order_number` uses `count() + 1`, which can collide after deletions.
 12. Two `allocate_stock_packet_to_order_service` functions exist (`packing/services.py` and `finished_stock/services.py`); confirm which one is live before touching allocation.
 13. PostgreSQL concurrency testing remains deferred.
+14. GRN `approve` action sets `status = "APPROVED"`, which is not in `GRN.STATUS_CHOICES` (DRAFT/COMPLETED/CANCELLED); `GRNCreateUpdateSerializer.update` also checks for `APPROVED`. Pre-existing; needs a decision before the purchase/GRN review.
 
 ---
 
@@ -1244,7 +1271,7 @@ A stage is not frozen until its implementation report has been reviewed and appr
 | 14 | Code audit + git baseline (12 Dec 2026) | Done (`af258c9`) |
 | 15 | P1-T1 Tally invoice drafts | Implemented; awaiting review |
 | 16 | P1-T2 Invoice draft register | Planned |
-| 17 | P2-A Role hierarchy / access control | Planned; needs permission matrix |
+| 17 | P2-A Role hierarchy / access control | Implemented (12 Dec 2026); awaiting review |
 | 18 | P2-B Activity log coverage | Planned |
 | 19 | P2-C Analytics and dashboards (owner/admin) | Planned |
 | 20 | Recipe/BOM scaling and material consumption | Needs review |
@@ -1273,7 +1300,7 @@ Do not reopen without a demonstrated defect and owner approval:
 
 1. Owner reviews P1-T1 (branch `p1-tally-invoice-drafts`).
 2. On approval: freeze P1-T1, then build P1-T2 (invoice draft register).
-3. Get the role permission matrix from the owner, then P2-A.
+3. P2-A role hierarchy implemented on the same branch; owner review, then P2-B activity log coverage.
 
 ## Rules for every stage
 
@@ -1328,7 +1355,7 @@ The ERP should be considered operationally complete only when the following end-
 - P1-T1 Tally invoice drafts.
 
 **Next:**
-- P1-T2 invoice draft register → P2-A role hierarchy (needs matrix) → P2-B activity log coverage → P2-C owner/admin analytics.
+- P2-A role hierarchy implemented (awaiting review) → P1-T2 invoice draft register → P2-B activity log coverage → P2-C board/admin analytics.
 
 **Needs review before any work:**
 - Recipe/BOM scaling, material consumption, purchase/raw material/GRN/inventory, Customer PO, planning.

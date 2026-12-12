@@ -1,3 +1,4 @@
+from core.permissions import RoleAccess
 from django.shortcuts import render
 
 from rest_framework import status
@@ -34,6 +35,14 @@ class DevelopmentSampleViewSet(
 
     viewsets.ModelViewSet
 ):
+
+    permission_classes = [RoleAccess]
+    read_role = "staff"
+    write_role = "staff"
+    action_roles = {
+        "approve": "manager",
+        "reject": "manager",
+    }
 
     queryset = (
         DevelopmentSample.objects.all()

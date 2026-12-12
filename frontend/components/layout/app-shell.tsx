@@ -34,7 +34,7 @@ export function AppShell({
   return (
     <div className="min-h-screen bg-[#050816] text-white">
       {/* Sidebar */}
-      <Sidebar />
+      <Sidebar role={user.role} />
 
       {/* Main Layout */}
       <motion.div

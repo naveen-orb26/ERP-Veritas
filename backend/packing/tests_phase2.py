@@ -41,7 +41,7 @@ class Phase2VerificationTests(TestCase):
         self.user = User.objects.create_user(
             email="phase2_test@veritas.com",
             password="password123",
-            role="employee",
+            role="staff",
         )
 
         self.customer = Customer.objects.create(

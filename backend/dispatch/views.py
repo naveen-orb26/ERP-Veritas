@@ -1,3 +1,4 @@
+from core.permissions import RoleAccess
 from rest_framework import status as http_status
 from rest_framework import viewsets
 from rest_framework.decorators import action
@@ -16,9 +17,13 @@ class DispatchViewSet(
     viewsets.ModelViewSet
 ):
 
-    permission_classes = [
-        IsEmployee
-    ]
+    permission_classes = [RoleAccess]
+    read_role = "staff"
+    write_role = "staff"
+    action_roles = {
+        # Tally invoice drafts carry prices: manager and above.
+        "generate_invoice": "manager",
+    }
 
     queryset = (
 

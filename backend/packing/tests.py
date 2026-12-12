@@ -20,7 +20,7 @@ class StockAccountingAndReconciliationTests(TestCase):
         self.user = User.objects.create_user(
             email="stock@veritas.com",
             password="password123",
-            role="employee",
+            role="staff",
         )
         self.client = APIClient()
         self.client.force_authenticate(user=self.user)

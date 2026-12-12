@@ -1,5 +1,7 @@
 from django.db import transaction
 
+from core.permissions import can_see_prices
+
 from purchases.models import PurchaseOrder
 from rest_framework import serializers
 
@@ -28,6 +30,15 @@ class GRNLineSerializer(
 
     serializers.ModelSerializer
 ):
+
+    # Optional on input: staff cannot see prices, so the cost is taken from
+    # the purchase order line (see GRNCreateUpdateSerializer).
+    unit_cost = serializers.DecimalField(
+        max_digits=18,
+        decimal_places=4,
+        required=False,
+        allow_null=True,
+    )
 
     material_name = serializers.CharField(
 
@@ -390,7 +401,54 @@ class GRNCreateUpdateSerializer(
                         f"remaining in PO."
                     )
 
+        self._apply_role_rules(attrs)
+
         return attrs
+
+    def _apply_role_rules(self, attrs):
+        """
+        Staff record what was received; costs and approval stay with
+        managers (P2-A). Costs come from the purchase order line.
+        """
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        is_staff_role = (
+            user is not None
+            and user.is_authenticated
+            and not can_see_prices(user)
+        )
+        instance = getattr(self, "instance", None)
+
+        if is_staff_role:
+            if instance is not None and instance.status != "DRAFT":
+                raise serializers.ValidationError(
+                    "Only a manager can change a GRN that is no longer a draft."
+                )
+            # Approval goes through POST /api/grns/{id}/approve/ (manager+).
+            attrs.pop("status", None)
+
+        purchase_order = attrs.get("purchase_order") or (
+            instance.purchase_order if instance is not None else None
+        )
+        po_costs = {}
+        if purchase_order:
+            po_costs = {
+                line.material_source_id: line.unit_cost
+                for line in purchase_order.lines.all()
+            }
+
+        for line in attrs.get("lines", []):
+            if is_staff_role or line.get("unit_cost") is None:
+                cost = po_costs.get(line["material_source"].id)
+                if cost is None:
+                    if is_staff_role:
+                        raise serializers.ValidationError(
+                            f"{line['material_source'].sm_code} is not on a purchase order; "
+                            "a manager must enter its cost."
+                        )
+                    line.pop("unit_cost", None)
+                else:
+                    line["unit_cost"] = cost
 
     @transaction.atomic
     def create(self, validated_data):

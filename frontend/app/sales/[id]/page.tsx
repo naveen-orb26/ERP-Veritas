@@ -5,6 +5,8 @@ import {
 import DetailView
 from "@/components/sales/detail-view"
 
+import { requireAuth } from "@/lib/auth/require-auth"
+
 interface Props {
 
   params: Promise<{
@@ -25,6 +27,9 @@ SalesOrderPage({
   const { id } =
     await params
 
+  const user =
+    await requireAuth()
+
   const order =
     await getSalesOrderOverview(
       id
@@ -34,6 +39,7 @@ SalesOrderPage({
 
     <DetailView
       order={order}
+      role={user.role}
     />
 
   )

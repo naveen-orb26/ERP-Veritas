@@ -12,12 +12,35 @@ import { getDashboardOverview } from "@/lib/api/dashboard"
 
 import { requireAuth,} from "@/lib/auth/require-auth"
 
+import { canViewAnalytics } from "@/lib/auth/roles"
 
-export default async function HomePage() {
+import { RoleWorkspace } from "@/components/layout/role-workspace"
+
+
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>
+}) {
 
   const user =
   await requireAuth()
-  
+
+  const { denied } = await searchParams
+
+  // Statistics and company performance: board and admin only (P2-A).
+  if (!canViewAnalytics(user.role)) {
+    return (
+      <AppShell user={user}>
+        <RoleWorkspace
+          email={user.email}
+          role={user.role}
+          denied={typeof denied === "string" ? denied : undefined}
+        />
+      </AppShell>
+    )
+  }
+
   const dashboardData =
     await getDashboardOverview()
 

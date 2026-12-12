@@ -1,3 +1,4 @@
+from core.permissions import RoleAccess
 from django.shortcuts import render
 
 from grn.services import apply_grn_inventory, reverse_grn_inventory
@@ -40,6 +41,14 @@ class GRNViewSet(
 
     viewsets.ModelViewSet
 ):
+
+    permission_classes = [RoleAccess]
+    read_role = "staff"
+    write_role = "staff"
+    action_roles = {
+        "approve": "manager",
+        "cancel": "manager",
+    }
 
     queryset = (
         GRN.objects

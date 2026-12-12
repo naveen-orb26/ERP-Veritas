@@ -1,3 +1,4 @@
+from core.permissions import RoleAccess
 from django.shortcuts import render
 
 from django.db.models import Sum
@@ -19,7 +20,9 @@ from rest_framework.permissions import AllowAny
 
 class DashboardOverviewAPIView(APIView):
     
-    permission_classes = [AllowAny]
+    permission_classes = [RoleAccess]
+    read_role = "board"
+    write_role = "board"
 
     def get(self, request):
 

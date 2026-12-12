@@ -14,15 +14,21 @@ class User(AbstractBaseUser, PermissionsMixin):
     Includes user roles for access control within the ERP.
     """
 
+    # Hierarchy (highest first), approved by the owner 12 Dec 2026:
+    #   admin   - full system access, including user management
+    #   board   - all business data, statistics and company performance
+    #   manager - operations plus decisions (approvals, prices, invoice drafts)
+    #   staff   - data entry across operations; no prices, no analytics
+    # Ranks and checks live in core/permissions.py.
     ROLE_CHOICES = [
-        ("owner", "Owner"),
         ("admin", "Admin"),
+        ("board", "Board"),
         ("manager", "Manager"),
-        ("employee", "Employee"),
+        ("staff", "Staff"),
     ]
 
     email = models.EmailField(unique=True)
-    role = models.CharField(max_length=20, choices=ROLE_CHOICES, default="employee")
+    role = models.CharField(max_length=20, choices=ROLE_CHOICES, default="staff")
 
     # Django-required fields
     is_staff = models.BooleanField(default=False)     # access to Django admin site

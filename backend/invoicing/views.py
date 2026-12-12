@@ -1,3 +1,4 @@
+from core.permissions import RoleAccess
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 
@@ -46,6 +47,10 @@ class SalesInvoiceViewSet(
 
     Filters: ?dispatch=, ?sales_order=, ?customer=, ?draft_status=
     """
+
+    permission_classes = [RoleAccess]
+    read_role = "manager"
+    write_role = "manager"
 
     serializer_class = SalesInvoiceSerializer
 
@@ -132,7 +137,9 @@ class SalesInvoiceViewSet(
 
 class PaymentViewSet(viewsets.ModelViewSet):
 
-    permission_classes = [ManagerOrAbove]
+    permission_classes = [RoleAccess]
+    read_role = "manager"
+    write_role = "manager"
 
     queryset = Payment.objects.all().order_by("-id")
 

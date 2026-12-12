@@ -1,3 +1,4 @@
+from core.permissions import RoleAccess
 from rest_framework import viewsets
 
 from .models import (
@@ -17,6 +18,10 @@ from .serializers import (
 class RecipeViewSet(
     viewsets.ModelViewSet
 ):
+
+    permission_classes = [RoleAccess]
+    read_role = "staff"
+    write_role = "manager"
 
     queryset = (
         Recipe.objects.all()

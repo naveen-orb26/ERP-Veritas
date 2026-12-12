@@ -4,11 +4,15 @@ import Link from "next/link"
 import SalesOrderActions from "@/components/sales/sales-order-actions"
 import SurplusDecisionCard from "@/components/sales/surplus-decision-card"
 import ShortageDecisionCard from "@/components/sales/shortage-decision-card"
+import { canDecide } from "@/lib/auth/roles"
 
 
 interface Props {
 
   order:any
+
+  /** Current user's role; decisions and edits are manager+ (P2-A). */
+  role: string
 
 }
 
@@ -17,7 +21,11 @@ DetailView({
 
   order,
 
+  role,
+
 }:Props){
+
+  const canManage = canDecide(role)
   
   const isDraft = order.status === "DRAFT"
 
@@ -149,7 +157,7 @@ DetailView({
           "
         >
 
-          {isDraft && (
+          {isDraft && canManage && (
 
           <Link
 
@@ -169,6 +177,7 @@ DetailView({
 
         )}  
 
+          {canManage && (
           <SalesOrderActions
 
           orderId={
@@ -180,6 +189,7 @@ DetailView({
           }
 
         />
+          )}
 
         </div>
         
@@ -431,8 +441,8 @@ DetailView({
 
                 </div>
 
-                <SurplusDecisionCard line={line} />
-                <ShortageDecisionCard line={line} />
+                {canManage && <SurplusDecisionCard line={line} />}
+                {canManage && <ShortageDecisionCard line={line} />}
 
                 <div
                   className="
@@ -443,7 +453,7 @@ DetailView({
                   "
                 >
                   {
-                    !isConfirmed ? null : (
+                    !isConfirmed || !canManage ? null : (
 
                       line.production_request_id ? (
 

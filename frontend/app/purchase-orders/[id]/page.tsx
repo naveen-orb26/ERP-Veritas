@@ -21,6 +21,12 @@ import {
 
 } from "@/components/purchase-orders/po-actions"
 
+import { requireAuth } from "@/lib/auth/require-auth"
+
+import { canDecide } from "@/lib/auth/roles"
+
+import { formatMoney } from "@/lib/format-money"
+
 
 type Props = {
 
@@ -38,6 +44,9 @@ PurchaseOrderDetailPage({
 
   const { id } =
     await params
+
+  const user =
+    await requireAuth()
 
   const po =
     await getPurchaseOrderServer(
@@ -236,12 +245,14 @@ PurchaseOrderDetailPage({
               )
             }
 
+          {canDecide(user.role) && (
           <POActions
 
             id={po.id}
 
             status={po.status}
           />
+          )}
 
         </div>
 
@@ -403,7 +414,7 @@ PurchaseOrderDetailPage({
                 Subtotal:
               </strong>
               {" "}
-              ₹{po.subtotal}
+              {formatMoney(po.subtotal)}
             </p>
 
             <p>
@@ -411,7 +422,7 @@ PurchaseOrderDetailPage({
                 Tax:
               </strong>
               {" "}
-              ₹{po.total_tax_amount}
+              {formatMoney(po.total_tax_amount)}
             </p>
 
             <p>
@@ -419,7 +430,7 @@ PurchaseOrderDetailPage({
                 Grand Total:
               </strong>
               {" "}
-              ₹{po.grand_total}
+              {formatMoney(po.grand_total)}
             </p>
 
           </div>
@@ -628,15 +639,15 @@ PurchaseOrderDetailPage({
                   </td>
 
                   <td className="p-3">
-                    ₹{line.unit_cost}
+                    {formatMoney(line.unit_cost)}
                   </td>
 
                   <td className="p-3">
-                    ₹{line.tax_amount}
+                    {formatMoney(line.tax_amount)}
                   </td>
 
                   <td className="p-3">
-                    ₹{line.line_total}
+                    {formatMoney(line.line_total)}
                   </td>
 
                 </tr>
