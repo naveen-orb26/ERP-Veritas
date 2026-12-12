@@ -1,7 +1,6 @@
 import {
   authenticatedFetch,
 } from "./server-client"
-import type { InvoiceInfo } from "./dispatch-client"
 
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL
@@ -40,21 +39,4 @@ export async function getDispatchPreview(salesOrderId: number) {
   }
 
   return response.json()
-}
-
-export async function getInvoicesServer(): Promise<InvoiceInfo[]> {
-  try {
-    const response = await authenticatedFetch(
-      `${API_BASE_URL}/api/invoices/`
-    )
-
-    if (!response.ok) {
-      return []
-    }
-
-    const data = await response.json()
-    return Array.isArray(data) ? data : (data.results || [])
-  } catch {
-    return []
-  }
 }

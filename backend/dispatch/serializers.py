@@ -82,6 +82,14 @@ class DispatchItemSerializer(
         read_only=True
     )
 
+    invoiced_quantity = serializers.IntegerField(
+        read_only=True
+    )
+
+    uninvoiced_quantity = serializers.IntegerField(
+        read_only=True
+    )
+
     packets = DispatchPacketSerializer(
         many=True,
         read_only=True
@@ -98,6 +106,10 @@ class DispatchItemSerializer(
             "dispatch",
 
             "allocated_quantity",
+
+            "invoiced_quantity",
+
+            "uninvoiced_quantity",
 
             "packets",
 

@@ -7,8 +7,51 @@
 **Frontend:** Next.js App Router, React, TypeScript, Tailwind CSS  
 **Database:** SQLite for local development  
 **Future deployment direction:** AWS-based deployment  
-**Report date:** 12 December 2026  
+**Report date:** 12 December 2026 (code audit and replan: 12 December 2026, see §0)  
 **Purpose:** Complete development handover and implementation reference
+
+---
+
+# 0. CODE AUDIT AND OWNER DECISIONS — 12 DECEMBER 2026 (READ FIRST)
+
+This section was written after a full read of the actual code. Where it conflicts with older text further down, **this section and the code win**. ER diagrams and older docs in `docs/` are not current; do not rely on them.
+
+## 0.1 Owner Decisions (binding)
+
+- **D1 — Tally is the system of record for invoices and payments.** The ERP does not issue invoices. It produces **invoice drafts** automatically from dispatches; a person keys each draft into Tally by hand and records the Tally invoice number/date back in the ERP. There is no Tally integration.
+- **D2 — Rate is fixed on the Sales Order line.** On a draft, only quantity is adjustable, and only within the dispatched-but-not-yet-invoiced quantity. Excess or short quantities relative to the order are already captured by what was actually dispatched (with Option A approval for excess).
+- **D3 — Payments are not tracked in the ERP for now.** The P1-B1 payment backend stays in place but unused; no payment UI is built. A payment module may be added later.
+- **D4 — Everything operational is logged in the ERP** (sales, quantities, production, inspection, packing, stock, dispatch, invoice drafts) and should be available as analytics at "fingertips" level.
+- **D5 — Analytics and management data are visible only to `owner` and `admin`.**
+- **D6 — Hierarchical role control is required across the ERP.** Roles in code: `owner`, `admin`, `manager`, `employee` (see `users/models.py`). The exact per-module permission matrix is pending owner confirmation; do not invent one.
+- **D7 — Invoice PDF, payment reminders and credit terms are handled in Tally** and are out of ERP scope unless re-opened by the owner.
+
+## 0.2 Verified State of the Code
+
+- Baseline (before P1-T1): Django check clean, no pending migrations, 147 backend tests pass, `tsc --noEmit` clean.
+- After P1-T1: **160 backend tests pass** (147 + 13 in `invoicing/tests_tally_drafts.py`), `tsc` clean, ESLint clean on changed files, `npm run build` succeeds. The test run no longer touches the dev DB.
+- Dev DB backed up to `backend/backups/db_before_tally_drafts_2026-12-12_19-25.sqlite3` (git-ignored) before applying `invoicing.0004_tally_invoice_drafts`.
+- Git baseline: commit `af258c9` on branch `p1-tally-invoice-drafts`. Before it, all Phase 3A–3E / P0 / P1-B1 work and most of `frontend/lib/` had never been committed.
+- `.gitignore` previously had a Python `lib/` rule that silently ignored `frontend/lib/` (all API clients). Now anchored to the repo root (`/lib/`).
+- Apps that exist beyond the CLAUDE.md original list: `customers`, `product_master`, `sampling`, `recipes`, `raw_materials`, `vendors`, `purchases`, `grn`, `inventory`, `reporting`, `dashboard`, `authentication`, `users`.
+
+## 0.3 Discrepancies Found Between Older Docs and Code
+
+1. **Activity log coverage is minimal.** `log_activity` is called only from invoice/payment views. Sales, production, inspection, packing, stock, rework and dispatch write no activity log entries.
+2. **Dashboard overview (`/api/dashboard/overview/`) is `AllowAny`** (readable without login), returns a hardcoded "efficiency 98.2", and counts open lines against the original `quantity` instead of `effective_fulfilment_target`.
+3. **`reporting` app views exist but are not routed** in `core/urls.py`; they are unreachable dead code.
+4. **Invoice amounts (before P1-T1)** were `dispatched qty × unit_price` only: no GST, and `agreed_excess_unit_price` ignored.
+5. **Manual invoice API (before P1-T1)** bypassed the dispatched-quantity cap (item serializer did not accept `dispatch_item`), allowed invoices with no dispatch, crashed when `sales_order` was null, and let any logged-in user create/edit invoices.
+6. `SalesInvoiceSerializer` **does** expose `dispatch`; the dispatch page's invoice-number prefix matching is only a fallback.
+7. Company state for GST is hardcoded as `"Karnataka"` in `core/services/company.py`.
+8. `Production.generate_materials()` copies each recipe item quantity as-is; it is not scaled by planned quantity.
+9. `SalesOrder.customer_po_id` is a bare integer with no PO model behind it.
+10. A pre-existing `frontend/lib/api/invoicing-client.ts` used query filters the backend ignored and typed fields no serializer returned (corrected in P1-T1).
+11. Django `SECRET_KEY` is a committed development key in `core/settings.py`; must be moved to environment config before any deployment.
+12. **Dispatch action endpoints were broken (fixed in P1-T1).** `dispatch/views.py` imported `Response`/`http_status` inside the class body, so `/dispatch/{id}/dispatch/`, `/confirm-delivery/` and `/generate-invoice/` raised `NameError` (HTTP 500). Imports moved to module level.
+13. **Standalone scripts were mutating the dev database (fixed).** `backend/test_phase3*.py` were plain scripts that call `django.setup()` and create records at import time. Django test discovery imported them before switching to the test DB, so every `manage.py test` wrote into `db.sqlite3` (the dev DB holds ~1,254 sales orders, mostly such leftovers — not cleaned). Renamed to `backend/manual_phase3*.py`; run them manually only against a throwaway DB.
+14. **New dispatches skip PREPARED in practice.** `Dispatch.status` defaults to `DISPATCHED` and the dispatch form does not send `status`, so the PREPARED → "Confirm Dispatch" step is never used from the UI. Open question for the owner; not changed.
+15. Frontend dispatch page showed `{}` instead of backend error text (thrown `Error` objects were passed to a JSON-only formatter). Fixed in P1-T1.
 
 ---
 
@@ -248,20 +291,18 @@ The following concepts are distinct:
 - Do not create a fake invoice or fulfilment event.
 - Do not force shortage waiver, shortage recovery or production closure merely to represent a hold.
 
-## 3.7 Invoice and Payment
+## 3.7 Invoice Drafts (Tally) and Payments
 
-- Invoice eligibility begins only when goods have actually been dispatched.
-- `PREPARED` dispatches cannot be invoiced.
-- `DISPATCHED` and `DELIVERED` dispatches are invoice-eligible.
-- Invoices must reflect actual dispatched quantities.
-- Multiple invoices and partial invoices are supported.
-- Multiple payments per invoice are supported.
-- Invoice status is separate from Sales Order status.
-- Delivery confirmation is separate from invoice eligibility.
-- Payment amount cannot exceed the remaining invoice balance.
-- Payment amount must be positive.
-- Customer on payment must match invoice customer.
-- Payment status must update consistently.
+Tally is the system of record (see §0.1 D1–D3).
+
+- An invoice draft can be created only from a dispatch in `DISPATCHED` or `DELIVERED`. `PREPARED` dispatches cannot be invoiced.
+- Draft quantities come from actual dispatched quantities and can never exceed the dispatched-but-uninvoiced quantity of each dispatch item.
+- Rate comes from the Sales Order line and is not edited on the draft. Units beyond the line's original ordered `quantity` (customer-approved excess, Option A) are billed at `agreed_excess_unit_price` (which defaults to the contracted unit price).
+- GST is taken from the Sales Order line (`gst_percentage` and its CGST+SGST vs IGST split).
+- A dispatch may have several drafts (e.g. after a quantity was reduced on the first one).
+- Lifecycle: `DRAFT` → `POSTED_TO_TALLY` (Tally invoice number and date recorded). Only `DRAFT` can be edited or deleted.
+- Invoice drafts are separate from Sales Order status and from delivery confirmation.
+- Payment rules from P1-B1 remain in code (positive amount, no overpayment, customer match) but payments are not used while Tally owns them.
 
 ---
 
@@ -687,129 +728,51 @@ Reported completed:
 
 ---
 
-# 12. INVOICING AND PAYMENT MODULE
+# 12. INVOICING — TALLY INVOICE DRAFTS
 
-**Status: P1-B1 BACKEND APPROVED AND FROZEN; FRONTEND PENDING**
+**Status: P1-B1 backend frozen (payments, unused). P1-T1 Tally invoice drafts implemented on branch `p1-tally-invoice-drafts`, awaiting owner review.**
 
-## 12.1 Backend Models
+## 12.1 Models (`backend/invoicing/models.py`)
 
-The invoicing application includes:
-
-### SalesInvoice
-Relevant fields include:
-
-- Invoice number
-- Customer
-- Dispatch reference
-- Sales Order reference
-- Invoice date
-- Due date
-- Total amount
-- PDF path
-- Status
-- Remarks
-- Creation timestamp
-
-Supported invoice statuses:
-
-- `UNPAID`
-- `PARTIAL`
-- `PAID`
-
-`CANCELLED` is not currently a supported persisted status.
+### SalesInvoice (an ERP invoice draft)
+- `invoice_number` — ERP draft reference, generated `INV-{dispatch_number}-{nn}`.
+- `customer`, `dispatch`, `sales_order`, `invoice_date`, `due_date`, `remarks`, `created_at`.
+- `taxable_amount`, `tax_amount`, `total_amount` (= taxable + tax).
+- `draft_status` — `DRAFT` | `POSTED_TO_TALLY`.
+- `tally_invoice_number`, `tally_invoice_date`, `posted_to_tally_at`, `posted_to_tally_by`, `created_by`.
+- `status` — legacy payment status (`UNPAID`/`PARTIAL`/`PAID`) from P1-B1. Not shown in the UI while payments live in Tally.
+- `pdf_path` — unused (PDF is produced by Tally).
 
 ### SalesInvoiceItem
-
-- Invoice reference.
-- Dispatch item reference, where applicable.
-- Sales Order Line reference, where applicable.
-- Product.
-- Quantity.
-- Rate.
-- Amount.
+- `dispatch_item`, `sales_order_line`, `product`, `quantity`, `rate`, `amount` (taxable = qty × rate).
+- `hsn_code` (snapshot from product), `gst_percentage`, `cgst_amount`, `sgst_amount`, `igst_amount`.
+- `is_approved_excess` — true when the item bills units beyond the original order quantity at the excess rate.
 
 ### Payment
+Unchanged from P1-B1. Not used by the UI (D3).
 
-- Customer.
-- Sales Invoice.
-- Amount paid.
-- Payment date.
-- Payment mode.
-- Remarks.
-- Creation timestamp.
+## 12.2 Services and API
 
-Supported payment modes include:
+- `invoicing/services.py` — `generate_invoice_draft_for_dispatch`, `adjust_invoice_draft_quantities`, `mark_invoice_posted_to_tally`, `delete_invoice_draft`. All transactional, all write activity log entries.
+- `POST /api/dispatch/{id}/generate-invoice/` — creates a draft for all uninvoiced dispatched quantity (unchanged URL; now delegates to the invoicing service).
+- `GET /api/invoices/` — filters: `dispatch`, `sales_order`, `customer`, `draft_status`.
+- `GET /api/invoices/{id}/`, `DELETE /api/invoices/{id}/` (DRAFT only).
+- `POST /api/invoices/{id}/adjust-quantities/` — `{items: [{dispatch_item, quantity}]}`.
+- `POST /api/invoices/{id}/mark-posted/` — `{tally_invoice_number, tally_invoice_date}`; also used to correct the Tally reference.
+- Generic invoice create/update (`POST/PUT/PATCH /api/invoices/`) is disabled: drafts only come from dispatches.
+- Payment endpoints (`/api/payments/`) are unchanged and unused.
 
-- CASH
-- BANK
-- UPI
-- CHEQUE
+## 12.3 Frontend
 
-## 12.2 P1-B1 Completed Backend Work
+- `frontend/lib/api/invoicing-client.ts` / `invoicing-server.ts` — contracts match the serializer exactly.
+- `components/dispatch/invoice-drafts-card.tsx` — dispatch detail shows all drafts for the dispatch (items, HSN, rate, taxable, GST split, totals, approved-excess flag) with "Adjust Quantities", "Mark Entered in Tally", "Correct Tally Reference" and "Delete Draft". "Generate Invoice Draft" / "Draft Remaining Units" appears while the dispatch has unbilled units.
+- `dispatch-client.ts` no longer duplicates invoice types; `getDispatchById` added for client reloads.
+- Not yet verified by clicking through in a browser (API paths are covered by backend tests).
+- No invoice register page yet (P1-T2).
 
-**Status: APPROVED AND FROZEN**
+## 12.4 P1-B1 History (frozen)
 
-- Added `SalesInvoice.amount_paid` property.
-- Added `SalesInvoice.balance_due` property.
-- Decimal-based calculations.
-- Zero-payment default of `Decimal("0.00")`.
-- Payment status synchronisation.
-- Positive amount validation.
-- Zero and negative amount rejection.
-- Overpayment prevention.
-- Fully paid invoice rejection.
-- Customer mismatch validation.
-- Future payment date rejection.
-- Controlled invalid invoice errors.
-- Transactional payment creation/update.
-- `select_for_update()` locking.
-- Read-only serializer fields for amount paid and balance due.
-- Manual invoice create/update model validation using `full_clean()`.
-- DRF validation errors instead of unhandled server errors.
-- Invoice eligibility protection for PREPARED dispatches.
-- Invoice item dispatched-quantity validation.
-
-## 12.3 Payment Deletion
-
-Existing behaviour was inspected:
-
-- Payment deletion was already supported.
-- It is restricted to `ManagerOrAbove`.
-- Deletion is performed transactionally.
-- Invoice status is recalculated.
-- Activity log records the deletion, user, IP address, payment ID and invoice reference.
-
-Do not add a separate reversal system or change deletion semantics without a separately approved design.
-
-## 12.4 P1-B1 Verification
-
-Reported:
-
-- 16 invoicing tests passed.
-- 137 core backend tests passed in the original P1-B1 report.
-- 10 integration tests passed in the original report.
-- Django system check passed.
-- No pending migrations.
-- Final focused verification reran the 16 invoicing tests successfully.
-
-The 137 core and 10 integration tests were not reported as rerun after the final focused verification gate.
-
-## 12.5 Frontend Still Pending
-
-Not yet implemented:
-
-- Dedicated `invoicing-client.ts`.
-- Invoice registry page.
-- Invoice detail page.
-- Payment history interface.
-- Record payment form/modal.
-- Payment list and detail presentation.
-- Invoice and payment navigation.
-- Invoice search/filtering.
-- Outstanding balance views.
-- PDF viewing/download workflow.
-
-The dispatch detail already contains invoice-generation functionality. Preserve it.
+P1-B1 added `amount_paid`/`balance_due`, payment validation (positive, no overpayment, customer match, no future date), transactional `select_for_update` payment create/update, payment status sync, and audited manager-only payment deletion. 16 invoicing tests. Kept intact; unused while Tally owns payments.
 
 ---
 
@@ -983,157 +946,48 @@ The frontend includes or has substantial integration for:
 
 ## Exact Status
 
-**P1-B1 is approved and frozen.**
+- Baseline committed (`af258c9`, branch `p1-tally-invoice-drafts`).
+- **P1-T1 — Tally Invoice Drafts**: implemented on the same branch; awaiting owner review and approval.
+- The old P1-B2 plan (invoice registry/detail, payment recording/history UI, invoice PDF) is **superseded** by §0.1 decisions D1–D3 and D7.
 
-The final review confirmed:
-- CANCELLED is not a supported persisted invoice state.
-- Payment deletion is pre-existing and audited.
-- Manual invoice update validation is transactionally implemented.
-- The 16 invoicing tests passed.
-- No migration changes were required.
+## Next Stage After Approval
 
-## Next Authorised Stage: P1-B2.1
-
-**Name:** Frontend Invoicing API Client and Contract Integration.
-
-A detailed implementation prompt has already been prepared and issued.
-
-### P1-B2.1 Scope
-
-1. Inspect actual backend invoice and payment serializers, views, URLs and models.
-2. Inspect dispatch invoice-generation integration.
-3. Inspect existing frontend API conventions.
-4. Create a dedicated frontend invoicing API client.
-5. Define accurate TypeScript interfaces for invoices, invoice items and payments.
-6. Support actual backend invoice list/detail operations.
-7. Support payment list/detail and recording.
-8. Support manual invoice operations only if genuinely supported by the existing backend.
-9. Preserve existing dispatch invoice-generation behaviour.
-10. Handle backend validation errors clearly.
-11. Run TypeScript, lint/check and production build.
-12. Report exact files and API contracts used.
-
-Suggested client path:
-
-`frontend/lib/api/invoicing-client.ts`
-
-### Explicitly Not Authorised Yet
-
-- Invoice registry UI.
-- Invoice detail UI.
-- Payment management UI.
-- PDF generation.
-- Credit notes.
-- Invoice cancellation.
-- Accounting redesign.
-- Tax redesign.
-- Backend modifications.
-- New endpoints or migrations.
-
-**Stop after P1-B2.1 and submit the report for approval.**
-
-This is the precise point from which development should resume.
+- **P1-T2 — Invoice Draft Register** (see §17), then **P2-A — Role hierarchy**, which needs the owner's permission matrix first.
 
 ---
 
-# 17. REMAINING IMPLEMENTATION ROADMAP
+# 17. REMAINING IMPLEMENTATION ROADMAP (REPLANNED 12 DEC 2026)
 
-The following roadmap separates authorised next work from planned work that still requires design or review.
+Each stage: inspect code first, implement, run backend tests + `tsc` + production build, report, wait for approval, then freeze.
 
-## P1-B2 — Frontend Invoicing and Payments
+### P1-T1 — Tally Invoice Drafts
+**Status: IMPLEMENTED; AWAITING REVIEW**
+Draft generation from dispatch with order rate, excess rate and GST; quantity adjustment within dispatched quantity; DRAFT → POSTED_TO_TALLY with Tally reference; activity logging; corrected frontend client; dispatch detail integration.
 
-### P1-B2.1 — API Client and Contract Integration
-**Status: AUTHORISED; NOT YET EXECUTED**
+### P1-T2 — Invoice Draft Register
+**Status: PLANNED**
+`/invoices` page: drafts pending Tally entry first, filters (customer, sales order, dispatch, draft status), totals from backend values only, link to dispatch, "Mark entered in Tally" from the list. Sidebar entry. Visibility follows P2-A.
 
-Deliverable:
-- Dedicated invoicing API client.
-- Accurate TypeScript contracts.
-- Dispatch invoice integration preserved.
-- Error handling.
-- Build and type verification.
+### P2-A — Role Hierarchy and Access Control
+**Status: PLANNED; NEEDS OWNER-CONFIRMED PERMISSION MATRIX**
+Roles: `owner` > `admin` > `manager` > `employee`. Apply per-module backend permissions (classes already in `core/permissions.py`), close `AllowAny` on the dashboard, gate frontend routes/menu by role, tests per role. Matrix must come from the owner.
 
-### P1-B2.2 — Invoice Registry
-**Status: PLANNED; NEEDS REVIEW BEFORE IMPLEMENTATION**
+### P2-B — Activity Log Coverage
+**Status: PLANNED**
+Add `log_activity` to every state-changing operation: sales order create/confirm/hold/cancel, surplus/shortage decisions, production request/job card/batch/stage transitions, inspection, scrap resolution, packing, stock allocation, rework, dispatch create/confirm/deliver. Add an activity log viewer (owner/admin). No duplicate entries.
 
-Expected functionality:
-- Invoice listing.
-- Invoice number.
-- Customer.
-- Related Sales Order and dispatch references.
-- Invoice date.
-- Due date.
-- Total amount.
-- Amount paid.
-- Balance due.
-- Payment status.
-- Search and filters.
-- Navigation to invoice detail.
+### P2-C — Analytics and Management Dashboards (owner/admin only)
+**Status: PLANNED; AFTER P2-A AND P2-B**
+Fix dashboard overview (auth, remove mock efficiency, use effective targets). Decide whether to route or remove the unrouted `reporting` views. Sales, quantity, production, quality, stock and dispatch analytics derived only from transactional data.
 
-The registry must use backend values and must not recalculate financial balances independently.
-
-### P1-B2.3 — Invoice Detail
-**Status: PLANNED; NEEDS REVIEW BEFORE IMPLEMENTATION**
-
-Expected functionality:
-- Invoice header.
-- Customer information.
-- Dispatch reference.
-- Sales Order reference.
-- Invoice line items.
-- Product, quantity, rate and amount.
-- Total amount.
-- Amount paid.
-- Balance due.
-- Payment status.
-- Payment history.
-- Related dispatch navigation.
-
-### P1-B2.4 — Payment Recording
-**Status: PLANNED; NEEDS REVIEW BEFORE IMPLEMENTATION**
-
-Expected functionality:
-- Record a payment against an invoice.
-- Amount.
-- Payment date.
-- Payment mode.
-- Remarks.
-- Customer/invoice association.
-- Clear remaining balance display.
-- Backend validation errors.
-- Updated invoice status after successful payment.
-
-The UI must not allow an amount greater than the current balance without relying on backend rejection as the only protection. Show the balance and provide immediate validation, while treating backend validation as authoritative.
-
-### P1-B2.5 — Payment History and Management
-**Status: PLANNED; NEEDS REVIEW BEFORE IMPLEMENTATION**
-
-Expected functionality:
-- Payment history.
-- Payment details.
-- Payment mode and date.
-- Amount.
-- Remarks.
-- Appropriate permissions for existing deletion functionality.
-- Clear audit implications.
-
-Do not introduce a reversal workflow.
-
-### P1-B2.6 — Invoice PDF
-**Status: FUTURE REQUIREMENT; DESIGN NOT ACCEPTED**
-
-The invoice model has a `pdf_path` field, but a complete PDF generation and retrieval workflow has not been approved.
-
-Before implementation, decide:
-- Invoice layout and branding.
-- Tax presentation and calculations.
-- Document numbering.
-- File storage.
-- PDF generation location.
-- Download/preview permissions.
-- Whether invoice content is immutable after issuance.
-- Correction/reissue policy.
-
-Do not assume that a `pdf_path` field means PDF functionality is complete.
+### Deferred / needs owner review before any work
+- Payments in ERP (D3) — backend exists, no UI.
+- Invoice PDF, reminders, credit terms (D7) — Tally.
+- Recipe/BOM quantity scaling and material consumption (§18.2, §0.3 item 8).
+- Purchase / raw material / GRN / inventory review (§18.1) — code exists; audit before extending; inventory has no tests.
+- Customer PO workflow (§18.4).
+- Production planning (§18.3).
+- PostgreSQL/AWS deployment, secret management, backups.
 
 ---
 
@@ -1213,35 +1067,21 @@ Potential scope:
 Earlier planning distinguished Customer PO, Sales Order and Sales Order Lines. The exact relationship and workflow must be finalised before implementation.
 
 ## 18.5 Activity Log and Audit
-**Status: FOUNDATION EXISTS; COVERAGE NEEDS REVIEW**
+**Status: FOUNDATION EXISTS; COVERAGE MINIMAL (see §0.3 item 1) — scheduled as P2-B**
 
-The activity log system has been used in several workflows.
+Model: `activity_log.ActivityLog` (user, action, module, reference_id, description, ip_address, timestamp). Helper: `activity_log.utils.log_activity(...)`.
 
-A complete audit review should cover:
-- Sales Order creation and status changes.
-- Production request creation and changes.
-- Job Card changes.
-- Batch stage transitions.
-- Inspection.
-- Scrap resolution.
-- Stock allocation.
-- Packing.
-- Rework.
-- Dispatch.
-- Invoice generation and changes.
-- Payment creation and deletion.
-- Purchase operations.
+Currently logged: invoice draft generate/adjust/post/delete (P1-T1), payment create/update/delete (P1-B1). Nothing else.
 
-Audit logs should identify:
-- User.
-- Action.
-- Module.
-- Reference ID.
-- Timestamp.
-- Description.
-- IP address where available.
+P2-B must cover:
+- Sales Order creation and status changes; surplus and shortage decisions; production closure/reopen.
+- Production request, Job Card, batch and stage transitions.
+- Inspection, scrap resolution.
+- Packing, stock allocation, reserved-stock packing, rework.
+- Dispatch create, confirm (PREPARED → DISPATCHED), delivery.
+- Purchase/GRN operations.
 
-Do not duplicate audit records or add redundant logging to already-covered operations.
+Audit logs should identify user, action, module, reference ID, timestamp, description and IP address where available. Do not duplicate audit records.
 
 ## 18.6 Workforce and Machine Tracking
 **Status: LIMITED / FUTURE SCOPE**
@@ -1255,67 +1095,35 @@ Current production batch records include:
 Advanced workforce tracking is not a priority. The ERP should remain operationally lean unless a clear manufacturing requirement justifies expansion.
 
 ## 18.7 Customer Communication and Payment Reminders
-**Status: PLANNED; NEEDS REVIEW**
+**Status: OUT OF ERP SCOPE (Tally, see §0.1 D7)**
 
-Previously identified requirements:
-- Credit terms such as 45 or 90 days.
-- Automated payment reminders.
-- Outstanding invoice visibility.
-
-Future work:
-- Due-date calculation.
-- Overdue invoice identification.
-- Reminder scheduling.
-- Reminder history.
-- Customer notification mechanism.
-- Manual override and escalation.
-
-The reminder mechanism should be designed after the invoice and payment UI/API work is stable.
+Credit terms, due dates, overdue tracking and payment reminders are handled in Tally while payments live there. Re-open only on owner request.
 
 ---
 
-# 19. DASHBOARDS AND MANAGEMENT UI
+# 19. DASHBOARDS AND ANALYTICS
 
-**Status: DEFERRED UNTIL OPERATIONAL WORKFLOWS ARE COMPLETE**
+**Status: PLANNED AS P2-C (after role hierarchy P2-A and activity log coverage P2-B)**
 
-The user preference is to finish end-to-end ERP workflows before dashboard development.
+Access: **owner and admin only** (§0.1 D5).
 
-Potential dashboards:
+Existing code: `dashboard/views.py` overview (currently `AllowAny`, partly mocked — must be fixed), `reporting/views.py` (not routed).
+
+Potential views:
 
 ### Management Overview
-- Sales order status.
-- Pending production.
-- Production completion.
-- Quality rejection.
-- Finished stock.
-- Pending packing.
-- Dispatch status.
-- Outstanding invoices.
-- Overdue payments.
+- Sales order status, pending production, production completion, quality rejection, finished stock, pending packing, dispatch status, invoice drafts pending Tally entry.
 
 ### Production Overview
-- Active job cards.
-- Batch stage status.
-- Machine/operator workload.
-- Planned vs accepted quantities.
-- Production delays.
+- Active job cards, batch stage status, machine/operator workload, planned vs accepted quantities, production delays.
 
 ### Stock Overview
-- Available stock.
-- Reserved stock.
-- Packed stock.
-- Rework stock.
-- Scrap.
-- Stock movement history.
+- Available, reserved, packed, rework stock; scrap; stock movement history.
 
-### Finance Overview
-- Total invoiced.
-- Total received.
-- Outstanding balance.
-- Overdue invoices.
-- Customer-wise balances.
+### Sales and Quantity Analytics
+- Ordered vs agreed vs dispatched quantities per customer/product/period; surplus and shortage history; dispatched value from invoice drafts.
 
-All metrics must derive from existing transactional sources. Do not create a second source of truth for quantities or financial totals.
+All metrics must derive from existing transactional sources. Do not create a second source of truth for quantities or financial totals. Payment/outstanding analytics are out of scope while payments live in Tally.
 
 ---
 
@@ -1354,16 +1162,19 @@ These are design possibilities, not approved requirements for the immediate invo
 
 The following must not be forgotten:
 
-1. Inventory app has no dedicated tests reported; test coverage remains a gap.
+1. Inventory app has no dedicated tests; test coverage remains a gap.
 2. SQLite does not provide PostgreSQL-style row-level locking. Production concurrency must be verified on the intended production database.
 3. `proxy.ts` is the Next.js 16 convention; do not apply outdated middleware assumptions.
 4. The Produced metric in an earlier frontend audit may not represent actual accepted production. Review its semantic definition.
 5. The frontend packet client may contain obsolete `MOVE_TO_STOCK` typing. Verify and clean in a separately authorised stage.
-6. Invoice PDF generation is not complete.
-7. Tax handling is not fully verified as a complete invoice-level contract.
-8. Payment deletion is supported and audited, but a dedicated reversal/credit-note process is not implemented.
-9. Recipe/BOM and raw-material consumption require further integration review.
-10. PostgreSQL concurrency testing remains deferred.
+6. Dashboard overview is unauthenticated and partly mocked (§0.3 item 2).
+7. `reporting` views are not routed (§0.3 item 3).
+8. Company state hardcoded to Karnataka (§0.3 item 7).
+9. Recipe → JobCardMaterial quantities are not scaled by planned quantity (§0.3 item 8).
+10. Development `SECRET_KEY` committed in settings (§0.3 item 11).
+11. `SalesOrder.order_number` uses `count() + 1`, which can collide after deletions.
+12. Two `allocate_stock_packet_to_order_service` functions exist (`packing/services.py` and `finished_stock/services.py`); confirm which one is live before touching allocation.
+13. PostgreSQL concurrency testing remains deferred.
 
 ---
 
@@ -1421,29 +1232,22 @@ A stage is not frozen until its implementation report has been reviewed and appr
 | 8 | Packing | Implemented |
 | 9 | Finished Stock | Implemented |
 | 10 | Dispatch backend/frontend | Approved and frozen |
-| 11 | Phase 3A | Approved and frozen |
-| 12 | Phase 3B | Approved and frozen |
-| 13 | Phase 3C | Approved and frozen |
-| 14 | Phase 3D | Approved and frozen |
-| 15 | Phase 3E Steps 1–5 | Approved and frozen |
-| 16 | P0/P0.1 stabilisation | Approved and frozen |
-| 17 | P1-A invoicing/payment audit | Reviewed |
-| 18 | P1-B1 backend payment integrity | Approved and frozen |
-| 19 | P1-B2.1 invoicing API client | Authorised; not started |
-| 20 | P1-B2.2 invoice registry | Planned; needs review |
-| 21 | P1-B2.3 invoice detail | Planned; needs review |
-| 22 | P1-B2.4 payment recording UI | Planned; needs review |
-| 23 | P1-B2.5 payment history UI | Planned; needs review |
-| 24 | P1-B2.6 PDF generation | Planned; design needed |
-| 25 | Purchase/raw material | Planned; design needed |
-| 26 | Recipe/BOM and material consumption | Partial; needs review |
-| 27 | Production planning/availability | Planned; design needed |
-| 28 | Customer PO workflow | Planned; design needed |
-| 29 | Audit coverage completion | Partial; needs review |
-| 30 | Automated payment reminders | Planned |
-| 31 | Management dashboards | Deferred |
-| 32 | PostgreSQL/AWS deployment | Future deployment |
-| 33 | Backup and operational infrastructure | Future deployment |
+| 11 | Phase 3A–3E | Approved and frozen |
+| 12 | P0/P0.1 stabilisation | Approved and frozen |
+| 13 | P1-B1 backend payment integrity | Frozen; unused (payments in Tally) |
+| 14 | Code audit + git baseline (12 Dec 2026) | Done (`af258c9`) |
+| 15 | P1-T1 Tally invoice drafts | Implemented; awaiting review |
+| 16 | P1-T2 Invoice draft register | Planned |
+| 17 | P2-A Role hierarchy / access control | Planned; needs permission matrix |
+| 18 | P2-B Activity log coverage | Planned |
+| 19 | P2-C Analytics and dashboards (owner/admin) | Planned |
+| 20 | Recipe/BOM scaling and material consumption | Needs review |
+| 21 | Purchase/raw material/GRN/inventory review | Needs review |
+| 22 | Customer PO workflow | Needs design |
+| 23 | Production planning/availability | Needs design |
+| 24 | Payments in ERP | Deferred (Tally) |
+| 25 | Invoice PDF, reminders | Out of scope (Tally) |
+| 26 | PostgreSQL/AWS deployment, secrets, backups | Future |
 
 ---
 
@@ -1451,56 +1255,26 @@ A stage is not frozen until its implementation report has been reviewed and appr
 
 ## Current freeze boundary
 
-Do not reopen:
+Do not reopen without a demonstrated defect and owner approval:
 - P0/P0.1.
-- Phase 3A–3D.
-- Phase 3E Steps 1–5.
+- Phase 3A–3E.
 - Batch module.
 - Inspection/rejection workflow.
-- Dispatch Stage 1.
-- P1-B1 invoicing/payment backend.
+- Dispatch Stage 1 (P1-T1 only added read-only invoiced quantities to the dispatch item serializer, moved invoice generation into the invoicing service, and fixed the class-level import bug in `dispatch/views.py`).
+- P1-B1 payment backend.
 
 ## Immediate next action
 
-Start with:
+1. Owner reviews P1-T1 (branch `p1-tally-invoice-drafts`).
+2. On approval: freeze P1-T1, then build P1-T2 (invoice draft register).
+3. Get the role permission matrix from the owner, then P2-A.
 
-**P1-B2.1 — Frontend Invoicing API Client and Contract Integration**
+## Rules for every stage
 
-The implementation prompt has already been prepared.
-
-### Required first steps in Antigravity
-
-1. Open the existing `ERP-Veritas` repository.
-2. Inspect the current Git working tree.
-3. Read the existing invoicing backend serializers, views, URLs and models.
-4. Read the dispatch invoice-generation implementation.
-5. Read the current frontend dispatch client and invoice interfaces.
-6. Follow the existing frontend API conventions.
-7. Implement the dedicated invoicing client and TypeScript contracts.
-8. Preserve the existing dispatch invoice-generation workflow.
-9. Run TypeScript, lint/check and production build.
-10. Submit the implementation report.
-
-### Do not proceed to
-
-- Invoice registry page.
-- Invoice detail page.
-- Payment UI.
-- PDF implementation.
-- Any backend modifications.
-
-Wait for explicit review and approval after P1-B2.1.
-
-## What counts as successful completion of P1-B2.1?
-
-- Dedicated API client works with actual backend endpoints.
-- All interfaces match real serializer output.
-- Existing dispatch invoice generation remains functional.
-- Payment recording can be called through the client.
-- Backend validation errors are surfaced correctly.
-- No mock financial data or fabricated endpoints exist.
-- TypeScript and production build pass.
-- No frozen workflow is modified.
+- Read the actual code first; §0 lists known traps.
+- Backend rules stay on the backend; the frontend shows backend values.
+- Run `python manage.py test` (expect all to pass), `npx tsc --noEmit`, and `npm run build`.
+- Inspect `git status` before and after; never commit secrets, `node_modules`, `.next`, `venv` or databases.
 
 ---
 
@@ -1527,13 +1301,13 @@ The ERP should be considered operationally complete only when the following end-
 17. Preserve all original manufacturing provenance.
 18. Prepare and confirm partial or full dispatches.
 19. Support multiple dispatches against one order.
-20. Generate invoices only from actual dispatched quantities.
-21. Support multiple invoices where applicable.
-22. Record multiple payments against invoices.
-23. Update outstanding balances correctly.
-24. Provide payment history and auditability.
-25. Support the agreed invoice document/PDF workflow.
-26. Track outstanding and overdue payments.
+20. Generate invoice drafts only from actual dispatched quantities, for manual entry into Tally.
+21. Support multiple invoice drafts per dispatch/order where applicable.
+22. (Payments tracked in Tally — out of ERP scope for now.)
+23. Record the Tally invoice reference against every draft.
+24. Provide role-based access (owner/admin/manager/employee) and full auditability.
+25. (Invoice document/PDF produced by Tally.)
+26. Provide owner/admin analytics on sales, quantities and production.
 27. Maintain consistent audit history.
 28. Provide reliable operational reporting.
 29. Pass regression and integration testing.
@@ -1542,38 +1316,18 @@ The ERP should be considered operationally complete only when the following end-
 # 26. FINAL STATUS SUMMARY
 
 **Completed and frozen:**
-- Core project foundation.
-- Product Master.
-- Core Sales/Production workflows.
-- Batch workflow.
-- Inspection and rejection.
-- Packing foundations.
-- Finished Stock.
-- Dispatch workflow.
-- Phase 3A–3E.
-- P0/P0.1 stabilisation.
-- P1-B1 backend invoice/payment integrity.
+- Core foundation, Product Master, core Sales/Production, Batch, Inspection and rejection, Packing, Finished Stock, Dispatch, Phase 3A–3E, P0/P0.1, P1-B1 (payments; unused).
 
-**Partially completed or requiring further review:**
-- Customer Master UI/workflow completeness.
-- Recipe/BOM integration.
-- Material consumption.
-- Inventory test coverage.
-- Activity log coverage.
-- Some frontend metric/type cleanup.
-- Invoice tax and document contract.
+**Implemented, awaiting review:**
+- P1-T1 Tally invoice drafts.
 
-**Next authorised implementation:**
-- P1-B2.1 — Frontend Invoicing API Client and Contract Integration.
+**Next:**
+- P1-T2 invoice draft register → P2-A role hierarchy (needs matrix) → P2-B activity log coverage → P2-C owner/admin analytics.
 
-**Not yet authorised:**
-- Invoice and payment pages.
-- PDF generation.
-- Purchase/raw-material module.
-- Advanced planning.
-- Customer PO workflow.
-- Automated reminders.
-- Dashboards.
-- AWS/PostgreSQL deployment.
+**Needs review before any work:**
+- Recipe/BOM scaling, material consumption, purchase/raw material/GRN/inventory, Customer PO, planning.
 
-**Primary development rule:** Do not redesign or disturb completed workflows while completing the remaining modules. Continue from P1-B2.1, review each stage, freeze approved work, and proceed sequentially until the complete operational workflow is verified.
+**Out of ERP scope while Tally owns them:**
+- Invoice issuing and PDF, payments, credit terms, reminders.
+
+**Primary development rule:** Do not redesign or disturb completed workflows. Follow the code and §0; review each stage, freeze approved work, proceed sequentially.

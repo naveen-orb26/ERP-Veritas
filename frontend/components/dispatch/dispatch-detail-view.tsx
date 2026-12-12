@@ -5,24 +5,26 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import StatusBadge from "@/components/common/status-badge"
 import DispatchItemRow from "./dispatch-item-row"
+import InvoiceDraftsCard from "./invoice-drafts-card"
 import {
   markDispatched,
   generateInvoiceForDispatch,
   confirmDelivery,
   extractErrorMessage,
+  getDispatchById,
   type DispatchInfo,
-  type InvoiceInfo,
 } from "@/lib/api/dispatch-client"
+import { getInvoices, type SalesInvoice } from "@/lib/api/invoicing-client"
 
 interface Props {
   dispatch: DispatchInfo
-  initialInvoice: InvoiceInfo | null
+  initialInvoices: SalesInvoice[]
 }
 
-export default function DispatchDetailView({ dispatch, initialInvoice }: Props) {
+export default function DispatchDetailView({ dispatch, initialInvoices }: Props) {
   const router = useRouter()
   const [dispatchData, setDispatchData] = useState<DispatchInfo>(dispatch)
-  const [invoice, setInvoice] = useState<InvoiceInfo | null>(initialInvoice)
+  const [invoices, setInvoices] = useState<SalesInvoice[]>(initialInvoices)
 
   // Loading states
   const [isDispatching, setIsDispatching] = useState(false)
@@ -64,7 +66,23 @@ export default function DispatchDetailView({ dispatch, initialInvoice }: Props) 
     }
   }
 
-  // 2. Generate Sales Invoice
+  // Reload dispatch (invoiced/uninvoiced quantities) and its invoice drafts from the backend
+  async function reloadInvoicing(message?: string) {
+    setActionError(null)
+    try {
+      const [freshDispatch, freshInvoices] = await Promise.all([
+        getDispatchById(dispatchData.id),
+        getInvoices({ dispatch: dispatchData.id }),
+      ])
+      setDispatchData(freshDispatch)
+      setInvoices(freshInvoices)
+      if (message) setActionSuccess(message)
+    } catch (err) {
+      setActionError(extractErrorMessage(err))
+    }
+  }
+
+  // 2. Generate Invoice Draft (for manual entry into Tally)
   async function handleGenerateInvoice() {
     setIsGeneratingInvoice(true)
     setActionError(null)
@@ -74,11 +92,11 @@ export default function DispatchDetailView({ dispatch, initialInvoice }: Props) 
         dispatchData.id,
         invoiceRemarks.trim() || undefined
       )
-      setInvoice(newInvoice)
-      setActionSuccess(`Sales Invoice ${newInvoice.invoice_number} generated successfully!`)
       setShowInvoiceModal(false)
       setInvoiceRemarks("")
-      router.refresh()
+      await reloadInvoicing(
+        `Invoice draft ${newInvoice.invoice_number} generated. Enter it in Tally, then record the Tally invoice number.`
+      )
     } catch (err) {
       setActionError(extractErrorMessage(err))
     } finally {
@@ -112,6 +130,11 @@ export default function DispatchDetailView({ dispatch, initialInvoice }: Props) 
   const isPrepared = dispatchData.status === "PREPARED"
   const isDispatched = dispatchData.status === "DISPATCHED"
   const isDelivered = dispatchData.status === "DELIVERED"
+  // Backend-computed per item; summed only for display
+  const uninvoicedTotal = dispatchData.items.reduce(
+    (sum, item) => sum + (item.uninvoiced_quantity ?? 0),
+    0
+  )
 
   return (
     <div className="space-y-8 p-8 text-white">
@@ -222,14 +245,14 @@ export default function DispatchDetailView({ dispatch, initialInvoice }: Props) 
               </button>
             )}
 
-            {/* Step 2: DISPATCHED or DELIVERED -> Generate Sales Invoice */}
-            {(isDispatched || isDelivered) && !invoice && (
+            {/* Step 2: DISPATCHED or DELIVERED -> Generate Invoice Draft for remaining unbilled units */}
+            {(isDispatched || isDelivered) && uninvoicedTotal > 0 && (
               <button
                 type="button"
                 onClick={() => setShowInvoiceModal(true)}
                 className="rounded-lg bg-purple-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-500/50"
               >
-                Generate Sales Invoice
+                {invoices.length > 0 ? "Draft Remaining Units" : "Generate Invoice Draft"}
               </button>
             )}
 
@@ -339,66 +362,16 @@ export default function DispatchDetailView({ dispatch, initialInvoice }: Props) 
       )}
 
       {/* ================================================= */}
-      {/* SALES INVOICE CARD (IF ISSUED) */}
+      {/* INVOICE DRAFTS FOR TALLY */}
       {/* ================================================= */}
-      {invoice && (
-        <div className="rounded-xl border border-purple-900/40 bg-zinc-900 p-6">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <div className="flex items-center gap-3">
-                <h3 className="text-xl font-bold font-mono text-white">
-                  {invoice.invoice_number}
-                </h3>
-                <StatusBadge status={invoice.status} />
-              </div>
-              <p className="mt-1 text-xs text-zinc-400">
-                Invoice Date: {invoice.invoice_date}
-                {invoice.remarks && ` • ${invoice.remarks}`}
-              </p>
-            </div>
-
-            <div className="sm:text-right">
-              <p className="text-2xl font-bold font-mono text-purple-300">
-                ₹{parseFloat(invoice.total_amount).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
-              </p>
-              <p className="text-xs text-zinc-500">Total Invoice Amount</p>
-            </div>
-          </div>
-
-          {invoice.items && invoice.items.length > 0 && (
-            <div className="mt-6 overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr className="border-b border-zinc-800 text-xs uppercase text-zinc-400">
-                    <th className="py-2.5">Item</th>
-                    <th className="py-2.5 text-right">Quantity</th>
-                    <th className="py-2.5 text-right">Rate</th>
-                    <th className="py-2.5 text-right">Amount</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-zinc-800/60">
-                  {invoice.items.map((invItem) => (
-                    <tr key={invItem.id} className="text-zinc-300">
-                      <td className="py-3 font-medium">
-                        {invItem.product_name || `Product #${invItem.product}`}
-                      </td>
-                      <td className="py-3 text-right">
-                        {Number(invItem.quantity).toLocaleString()}
-                      </td>
-                      <td className="py-3 text-right font-mono">
-                        ₹{parseFloat(invItem.rate).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
-                      </td>
-                      <td className="py-3 text-right font-mono font-semibold text-white">
-                        ₹{parseFloat(invItem.amount).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      )}
+      <InvoiceDraftsCard
+        dispatch={dispatchData}
+        invoices={invoices}
+        onChanged={async (message) => {
+          setActionSuccess(null)
+          await reloadInvoicing(message)
+        }}
+      />
 
       {/* ================================================= */}
       {/* DISPATCH ITEMS BREAKDOWN */}
@@ -485,10 +458,11 @@ export default function DispatchDetailView({ dispatch, initialInvoice }: Props) 
       {showInvoiceModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
           <div className="w-full max-w-lg rounded-2xl border border-zinc-800 bg-zinc-900 p-6 shadow-2xl">
-            <h3 className="text-xl font-bold text-white">Generate Sales Invoice</h3>
+            <h3 className="text-xl font-bold text-white">Generate Invoice Draft</h3>
             <p className="mt-2 text-sm text-zinc-400">
-              Generate a formal sales tax invoice for shipment{" "}
-              <strong className="text-white font-mono">{dispatchData.dispatch_number}</strong>.
+              Create an invoice draft for shipment{" "}
+              <strong className="text-white font-mono">{dispatchData.dispatch_number}</strong>. The invoice itself is
+              issued in Tally.
             </p>
 
             <div className="my-5 space-y-4">
@@ -506,8 +480,9 @@ export default function DispatchDetailView({ dispatch, initialInvoice }: Props) 
               </div>
 
               <div className="rounded-lg border border-zinc-800 bg-zinc-950 p-3 text-xs text-zinc-400 space-y-1">
-                <p>• Total quantity to invoice: <strong>{dispatchData.total_quantity} units</strong></p>
-                <p>• Prices will be applied directly from approved Sales Order line rates.</p>
+                <p>• Units to draft: <strong>{uninvoicedTotal.toLocaleString()}</strong> (dispatched and not yet on a draft)</p>
+                <p>• Rates and GST are taken from the Sales Order; approved excess uses the agreed excess rate.</p>
+                <p>• After entering it in Tally, use “Mark Entered in Tally” to record the Tally invoice number.</p>
               </div>
             </div>
 
@@ -526,7 +501,7 @@ export default function DispatchDetailView({ dispatch, initialInvoice }: Props) 
                 onClick={handleGenerateInvoice}
                 className="rounded-lg bg-purple-600 px-5 py-2 text-sm font-semibold text-white hover:bg-purple-500 disabled:opacity-50"
               >
-                {isGeneratingInvoice ? "Generating..." : "Generate Invoice"}
+                {isGeneratingInvoice ? "Generating..." : "Generate Draft"}
               </button>
             </div>
           </div>

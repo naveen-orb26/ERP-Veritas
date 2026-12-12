@@ -1,4 +1,7 @@
+from rest_framework import status as http_status
 from rest_framework import viewsets
+from rest_framework.decorators import action
+from rest_framework.response import Response
 
 from core.permissions import IsEmployee
 
@@ -52,10 +55,6 @@ class DispatchViewSet(
         DispatchSerializer
     )
 
-    from rest_framework.decorators import action
-    from rest_framework.response import Response
-    from rest_framework import status as http_status
-
     @action(detail=True, methods=["post"], url_path="generate-invoice")
     def generate_invoice(self, request, pk=None):
         from .services import generate_invoice_for_dispatch_service
@@ -65,7 +64,12 @@ class DispatchViewSet(
         dispatch = self.get_object()
         remarks = request.data.get("remarks", "")
         try:
-            invoice = generate_invoice_for_dispatch_service(dispatch.id, remarks=remarks)
+            invoice = generate_invoice_for_dispatch_service(
+                dispatch.id,
+                remarks=remarks,
+                user=request.user,
+                ip_address=request.META.get("REMOTE_ADDR"),
+            )
             return Response(SalesInvoiceSerializer(invoice).data, status=http_status.HTTP_201_CREATED)
         except ValidationError as e:
             return Response({"detail": str(e.message if hasattr(e, 'message') else e)}, status=http_status.HTTP_400_BAD_REQUEST)

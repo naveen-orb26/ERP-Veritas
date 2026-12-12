@@ -15,8 +15,11 @@ class SalesInvoiceAdmin(admin.ModelAdmin):
         "customer",
         "invoice_date",
         "total_amount",
-        "status",
+        "draft_status",
+        "tally_invoice_number",
     )
+
+    list_filter = ("draft_status",)
 
     inlines = [
         SalesInvoiceItemInline

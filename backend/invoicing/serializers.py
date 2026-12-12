@@ -4,21 +4,83 @@ from .models import Payment, SalesInvoice, SalesInvoiceItem
 
 class SalesInvoiceItemSerializer(serializers.ModelSerializer):
 
+    product_name = serializers.CharField(
+        source="product.product_name",
+        read_only=True
+    )
+    sr_number = serializers.CharField(
+        source="product.sr_number",
+        read_only=True
+    )
+    tax_amount = serializers.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        read_only=True
+    )
+    total_amount = serializers.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        read_only=True
+    )
+
     class Meta:
         model = SalesInvoiceItem
         fields = [
             "id",
+            "dispatch_item",
+            "sales_order_line",
             "product",
+            "product_name",
+            "sr_number",
+            "hsn_code",
             "quantity",
             "rate",
             "amount",
+            "gst_percentage",
+            "cgst_amount",
+            "sgst_amount",
+            "igst_amount",
+            "tax_amount",
+            "total_amount",
+            "is_approved_excess",
             "remarks",
         ]
+        read_only_fields = fields
+
+
 class SalesInvoiceSerializer(serializers.ModelSerializer):
+    """
+    Read-only representation of an invoice draft. Drafts are created only
+    from dispatches (see invoicing.services); there is no generic write path.
+    """
 
     items = SalesInvoiceItemSerializer(
         many=True,
         read_only=True
+    )
+    customer_name = serializers.CharField(
+        source="customer.name",
+        read_only=True
+    )
+    dispatch_number = serializers.CharField(
+        source="dispatch.dispatch_number",
+        read_only=True,
+        default=None
+    )
+    sales_order_number = serializers.CharField(
+        source="sales_order.order_number",
+        read_only=True,
+        default=None
+    )
+    created_by_email = serializers.CharField(
+        source="created_by.email",
+        read_only=True,
+        default=None
+    )
+    posted_to_tally_by_email = serializers.CharField(
+        source="posted_to_tally_by.email",
+        read_only=True,
+        default=None
     )
     amount_paid = serializers.DecimalField(
         max_digits=12,
@@ -37,98 +99,51 @@ class SalesInvoiceSerializer(serializers.ModelSerializer):
             "id",
             "invoice_number",
             "customer",
+            "customer_name",
             "dispatch",
+            "dispatch_number",
             "sales_order",
+            "sales_order_number",
             "invoice_date",
             "due_date",
+            "taxable_amount",
+            "tax_amount",
             "total_amount",
             "amount_paid",
             "balance_due",
             "status",
+            "draft_status",
+            "tally_invoice_number",
+            "tally_invoice_date",
+            "posted_to_tally_at",
+            "posted_to_tally_by",
+            "posted_to_tally_by_email",
+            "created_by",
+            "created_by_email",
             "remarks",
             "items",
             "created_at",
         ]
-class SalesInvoiceCreateUpdateSerializer(serializers.ModelSerializer):
+        read_only_fields = fields
 
-    items = SalesInvoiceItemSerializer(many=True)
 
-    class Meta:
-        model = SalesInvoice
-        fields = [
-            "invoice_number",
-            "customer",
-            "dispatch",
-            "sales_order",
-            "invoice_date",
-            "due_date",
-            "total_amount",
-            "status",
-            "remarks",
-            "items",
-        ]
+class AdjustInvoiceItemSerializer(serializers.Serializer):
 
-    def create(self, validated_data):
-        from django.db import transaction
-        from django.core.exceptions import ValidationError as DjangoValidationError
-        from rest_framework.exceptions import ValidationError as DRFValidationError
-        items_data = validated_data.pop("items")
+    dispatch_item = serializers.IntegerField()
+    quantity = serializers.IntegerField(min_value=0)
 
-        with transaction.atomic():
-            invoice = SalesInvoice(**validated_data)
-            try:
-                invoice.full_clean()
-            except DjangoValidationError as e:
-                raise DRFValidationError(e.message_dict if hasattr(e, 'message_dict') else e.messages)
-            invoice.save()
 
-            for item in items_data:
-                inv_item = SalesInvoiceItem(
-                    invoice=invoice,
-                    **item
-                )
-                try:
-                    inv_item.full_clean()
-                except DjangoValidationError as e:
-                    raise DRFValidationError(e.message_dict if hasattr(e, 'message_dict') else e.messages)
-                inv_item.save()
+class AdjustInvoiceQuantitiesSerializer(serializers.Serializer):
 
-            return invoice
+    items = AdjustInvoiceItemSerializer(many=True, allow_empty=False)
 
-    def update(self, instance, validated_data):
-        from django.db import transaction
-        from django.core.exceptions import ValidationError as DjangoValidationError
-        from rest_framework.exceptions import ValidationError as DRFValidationError
-        items_data = validated_data.pop(
-            "items",
-            None
-        )
 
-        with transaction.atomic():
-            for attr, value in validated_data.items():
-                setattr(instance, attr, value)
+class MarkPostedToTallySerializer(serializers.Serializer):
 
-            try:
-                instance.full_clean()
-            except DjangoValidationError as e:
-                raise DRFValidationError(e.message_dict if hasattr(e, 'message_dict') else e.messages)
-            instance.save()
+    tally_invoice_number = serializers.CharField(max_length=50, allow_blank=False, trim_whitespace=True)
+    tally_invoice_date = serializers.DateField()
 
-            if items_data is not None:
-                instance.items.all().delete()
 
-                for item in items_data:
-                    inv_item = SalesInvoiceItem(
-                        invoice=instance,
-                        **item
-                    )
-                    try:
-                        inv_item.full_clean()
-                    except DjangoValidationError as e:
-                        raise DRFValidationError(e.message_dict if hasattr(e, 'message_dict') else e.messages)
-                    inv_item.save()
-
-            return instance    
 class PaymentSerializer(serializers.ModelSerializer):
 
     class Meta:

@@ -1,6 +1,7 @@
 import {
   authenticatedBrowserFetch,
 } from "./browser-client"
+import { extractErrorMessage, type SalesInvoice } from "./invoicing-client"
 
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL
@@ -26,6 +27,10 @@ export interface DispatchItemInfo {
   remaining_to_dispatch: number
   dispatched_quantity: number
   allocated_quantity?: number
+  /** Units already billed on invoice drafts (read-only, backend computed) */
+  invoiced_quantity: number
+  /** Dispatched units not yet on any invoice draft (read-only, backend computed) */
+  uninvoiced_quantity: number
   remarks?: string
   packets: DispatchPacketInfo[]
 }
@@ -51,53 +56,27 @@ export interface DispatchInfo {
   items: DispatchItemInfo[]
 }
 
-export interface InvoiceItemInfo {
-  id: number
-  product: number
-  product_name?: string
-  quantity: number
-  rate: string
-  amount: string
-  remarks?: string
-}
+// Shared, typed error formatter (handles DRF error bodies and thrown Errors)
+export { extractErrorMessage }
 
-export interface InvoiceInfo {
-  id: number
-  invoice_number: string
-  customer: number
-  dispatch?: number | null
-  sales_order?: number | null
-  invoice_date: string
-  due_date?: string | null
-  total_amount: string
-  amount_paid?: string
-  balance_due?: string
-  status: "UNPAID" | "PARTIAL" | "PAID"
+export interface CreateDispatchPayload {
+  sales_order: number
+  dispatch_date?: string
+  status?: "PREPARED" | "DISPATCHED"
+  awb_number?: string
+  transporter?: string
+  delivery_partner?: string
+  vehicle_number?: string
   remarks?: string
-  items: InvoiceItemInfo[]
-  created_at: string
-}
-
-export function extractErrorMessage(data: any): string {
-  if (!data) return "An unexpected error occurred."
-  if (typeof data === "string") return data
-  if (data.detail) {
-    return Array.isArray(data.detail) ? data.detail.join(", ") : String(data.detail)
-  }
-  if (data.__all__) {
-    return Array.isArray(data.__all__) ? data.__all__.join(", ") : String(data.__all__)
-  }
-  if (typeof data === "object") {
-    const messages = Object.entries(data)
-      .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(", ") : String(v)}`)
-      .join("; ")
-    if (messages) return messages
-  }
-  return JSON.stringify(data)
+  items: {
+    sales_order_line: number
+    dispatched_quantity: number
+    remarks?: string
+  }[]
 }
 
 export async function createDispatch(
-  payload: any
+  payload: CreateDispatchPayload
 ): Promise<DispatchInfo> {
   const response = await authenticatedBrowserFetch(
     `${API_BASE_URL}/api/dispatch/`,
@@ -145,7 +124,7 @@ export async function markDispatched(
 export async function generateInvoiceForDispatch(
   dispatchId: number | string,
   remarks: string = ""
-): Promise<InvoiceInfo> {
+): Promise<SalesInvoice> {
   const response = await authenticatedBrowserFetch(
     `${API_BASE_URL}/api/dispatch/${dispatchId}/generate-invoice/`,
     {
@@ -161,7 +140,7 @@ export async function generateInvoiceForDispatch(
 
   if (!response.ok) {
     throw new Error(
-      extractErrorMessage(data) || "Failed to generate sales invoice."
+      extractErrorMessage(data) || "Failed to generate invoice draft."
     )
   }
 
@@ -198,17 +177,23 @@ export async function confirmDelivery(
   return data
 }
 
-export async function getInvoices(): Promise<InvoiceInfo[]> {
+export async function getDispatchById(
+  dispatchId: number | string
+): Promise<DispatchInfo> {
   const response = await authenticatedBrowserFetch(
-    `${API_BASE_URL}/api/invoices/`,
+    `${API_BASE_URL}/api/dispatch/${dispatchId}/`,
     {
       cache: "no-store",
     }
   )
 
+  const data = await response.json().catch(() => ({}))
+
   if (!response.ok) {
-    return []
+    throw new Error(
+      extractErrorMessage(data) || "Failed to fetch dispatch."
+    )
   }
 
-  return response.json()
+  return data
 }

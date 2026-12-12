@@ -3,70 +3,97 @@ import { authenticatedBrowserFetch } from "./browser-client"
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || ""
 
 // =====================================================
-// TYPE CONTRACTS
+// TALLY INVOICE DRAFTS
 // =====================================================
+// Tally is the system of record for invoices and payments.
+// The ERP produces drafts from actual dispatches; someone keys each draft
+// into Tally and records the Tally invoice number/date here.
+//
+// Contracts mirror backend/invoicing/serializers.py exactly.
+// Drafts are created only via POST /api/dispatch/{id}/generate-invoice/
+// (see generateInvoiceForDispatch in dispatch-client.ts).
 
-export type InvoiceStatus = "UNPAID" | "PARTIAL" | "PAID"
+export type InvoiceDraftStatus = "DRAFT" | "POSTED_TO_TALLY"
+
+/** Legacy payment status from P1-B1. Payments live in Tally; not shown in UI. */
+export type InvoicePaymentStatus = "UNPAID" | "PARTIAL" | "PAID"
 
 export type PaymentMode = "CASH" | "BANK" | "UPI" | "CHEQUE"
 
+/** Decimal values are serialized by DRF as strings, e.g. "1120.00". */
 export interface SalesInvoiceItem {
   id: number
+  dispatch_item: number | null
+  sales_order_line: number | null
   product: number
-  product_name?: string
+  product_name: string
+  sr_number: string
+  hsn_code: string
   quantity: number
   rate: string
   amount: string
-  remarks?: string
+  gst_percentage: string
+  cgst_amount: string
+  sgst_amount: string
+  igst_amount: string
+  tax_amount: string
+  total_amount: string
+  is_approved_excess: boolean
+  remarks: string
 }
 
 export interface SalesInvoice {
   id: number
   invoice_number: string
   customer: number
-  customer_name?: string
+  customer_name: string
   dispatch: number | null
+  dispatch_number: string | null
   sales_order: number | null
+  sales_order_number: string | null
   invoice_date: string
   due_date: string | null
+  taxable_amount: string
+  tax_amount: string
   total_amount: string
   amount_paid: string
   balance_due: string
-  status: InvoiceStatus
+  status: InvoicePaymentStatus
+  draft_status: InvoiceDraftStatus
+  tally_invoice_number: string
+  tally_invoice_date: string | null
+  posted_to_tally_at: string | null
+  posted_to_tally_by: number | null
+  posted_to_tally_by_email: string | null
+  created_by: number | null
+  created_by_email: string | null
   remarks: string
   items: SalesInvoiceItem[]
   created_at: string
 }
 
-export interface CreateInvoiceItemPayload {
-  product: number
-  quantity: number
-  rate: string | number
-  amount: string | number
-  remarks?: string
+export interface InvoiceFilters {
+  dispatch?: number
+  sales_order?: number
+  customer?: number
+  draft_status?: InvoiceDraftStatus
 }
 
-export interface CreateInvoicePayload {
-  invoice_number: string
-  customer: number
-  dispatch?: number | null
-  sales_order?: number | null
-  invoice_date?: string
-  due_date?: string | null
-  total_amount: string | number
-  status?: InvoiceStatus
-  remarks?: string
-  items: CreateInvoiceItemPayload[]
+export interface AdjustInvoiceQuantitiesPayload {
+  items: { dispatch_item: number; quantity: number }[]
 }
 
-export type UpdateInvoicePayload = Partial<CreateInvoicePayload>
+export interface MarkPostedToTallyPayload {
+  tally_invoice_number: string
+  /** YYYY-MM-DD, not in the future */
+  tally_invoice_date: string
+}
 
+// Payments (P1-B1 backend). Deferred: payments are tracked in Tally.
 export interface Payment {
   id: number
   customer: number
-  customer_name?: string
   sales_invoice: number
-  invoice_number?: string
   amount_paid: string
   payment_date: string
   payment_mode: PaymentMode
@@ -74,23 +101,13 @@ export interface Payment {
   created_at: string
 }
 
-export interface RecordPaymentPayload {
-  customer: number
-  sales_invoice: number
-  amount_paid: string | number
-  payment_date?: string
-  payment_mode: PaymentMode
-  remarks?: string
-}
-
-export type UpdatePaymentPayload = Partial<RecordPaymentPayload>
-
 // =====================================================
 // UTILITIES & ERROR HANDLING
 // =====================================================
 
 export function extractErrorMessage(data: unknown): string {
   if (!data) return "An unexpected error occurred."
+  if (data instanceof Error) return data.message
   if (typeof data === "string") return data
   if (typeof data === "object") {
     const obj = data as Record<string, unknown>
@@ -107,7 +124,11 @@ export function extractErrorMessage(data: unknown): string {
     }
     const messages = Object.entries(obj)
       .map(([k, v]) => {
-        const valStr = Array.isArray(v) ? v.join(", ") : typeof v === "object" ? JSON.stringify(v) : String(v)
+        const valStr = Array.isArray(v)
+          ? v.map((x) => (typeof x === "object" ? JSON.stringify(x) : String(x))).join(", ")
+          : typeof v === "object"
+            ? JSON.stringify(v)
+            : String(v)
         return `${k}: ${valStr}`
       })
       .join("; ")
@@ -123,48 +144,48 @@ export function formatCurrency(amount: string | number | null | undefined): stri
   return `₹${num.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
 
-export function getPaymentModeLabel(mode: PaymentMode | string): string {
-  switch (mode) {
-    case "CASH":
-      return "Cash"
-    case "BANK":
-      return "Bank Transfer"
-    case "UPI":
-      return "UPI"
-    case "CHEQUE":
-      return "Cheque"
+export function getDraftStatusLabel(status: InvoiceDraftStatus | string): string {
+  switch (status) {
+    case "DRAFT":
+      return "Draft — not yet in Tally"
+    case "POSTED_TO_TALLY":
+      return "Entered in Tally"
     default:
-      return mode || "-"
+      return status || "-"
   }
 }
 
-// =====================================================
-// INVOICE API METHODS
-// =====================================================
-
-export async function getInvoices(params?: {
-  customer?: number
-  status?: InvoiceStatus
-  dispatch?: number
-  sales_order?: number
-}): Promise<SalesInvoice[]> {
+export function buildInvoiceQuery(filters?: InvoiceFilters): string {
   const query = new URLSearchParams()
-  if (params?.customer) query.set("customer", String(params.customer))
-  if (params?.status) query.set("status", params.status)
-  if (params?.dispatch) query.set("dispatch", String(params.dispatch))
-  if (params?.sales_order) query.set("sales_order", String(params.sales_order))
+  if (filters?.dispatch) query.set("dispatch", String(filters.dispatch))
+  if (filters?.sales_order) query.set("sales_order", String(filters.sales_order))
+  if (filters?.customer) query.set("customer", String(filters.customer))
+  if (filters?.draft_status) query.set("draft_status", filters.draft_status)
+  const qs = query.toString()
+  return qs ? `?${qs}` : ""
+}
 
-  const queryString = query.toString() ? `?${query.toString()}` : ""
-  const response = await authenticatedBrowserFetch(`${API_BASE_URL}/api/invoices/${queryString}`, {
-    cache: "no-store",
-  })
-
+async function readJsonOrThrow<T>(response: Response, fallback: string): Promise<T> {
+  const data = await response.json().catch(() => ({}))
   if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}))
-    throw new Error(extractErrorMessage(errorData) || "Failed to fetch invoices.")
+    throw new Error(extractErrorMessage(data) || fallback)
   }
+  return data as T
+}
 
-  const data = await response.json()
+// =====================================================
+// INVOICE DRAFT API
+// =====================================================
+
+export async function getInvoices(filters?: InvoiceFilters): Promise<SalesInvoice[]> {
+  const response = await authenticatedBrowserFetch(
+    `${API_BASE_URL}/api/invoices/${buildInvoiceQuery(filters)}`,
+    { cache: "no-store" }
+  )
+  const data = await readJsonOrThrow<SalesInvoice[] | { results?: SalesInvoice[] }>(
+    response,
+    "Failed to fetch invoice drafts."
+  )
   return Array.isArray(data) ? data : data.results || []
 }
 
@@ -172,118 +193,48 @@ export async function getInvoice(id: number | string): Promise<SalesInvoice> {
   const response = await authenticatedBrowserFetch(`${API_BASE_URL}/api/invoices/${id}/`, {
     cache: "no-store",
   })
-
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}))
-    throw new Error(extractErrorMessage(errorData) || `Failed to fetch invoice #${id}.`)
-  }
-
-  return response.json()
+  return readJsonOrThrow<SalesInvoice>(response, `Failed to fetch invoice #${id}.`)
 }
 
-export async function createInvoice(payload: CreateInvoicePayload): Promise<SalesInvoice> {
-  const response = await authenticatedBrowserFetch(`${API_BASE_URL}/api/invoices/`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(payload),
-  })
-
-  const data = await response.json().catch(() => ({}))
-
-  if (!response.ok) {
-    throw new Error(extractErrorMessage(data) || "Failed to create invoice.")
-  }
-
-  return data
-}
-
-export async function updateInvoice(
+/** DRAFT only. Quantities are capped by dispatched-but-unbilled units (backend enforced). */
+export async function adjustInvoiceQuantities(
   id: number | string,
-  payload: UpdateInvoicePayload
+  payload: AdjustInvoiceQuantitiesPayload
 ): Promise<SalesInvoice> {
+  const response = await authenticatedBrowserFetch(
+    `${API_BASE_URL}/api/invoices/${id}/adjust-quantities/`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }
+  )
+  return readJsonOrThrow<SalesInvoice>(response, "Failed to adjust invoice quantities.")
+}
+
+/** Marks a draft as entered in Tally, or corrects the Tally reference of a posted one. */
+export async function markInvoicePostedToTally(
+  id: number | string,
+  payload: MarkPostedToTallyPayload
+): Promise<SalesInvoice> {
+  const response = await authenticatedBrowserFetch(
+    `${API_BASE_URL}/api/invoices/${id}/mark-posted/`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }
+  )
+  return readJsonOrThrow<SalesInvoice>(response, "Failed to record Tally invoice reference.")
+}
+
+/** DRAFT only. Releases its quantities so a new draft can be generated. */
+export async function deleteInvoiceDraft(id: number | string): Promise<void> {
   const response = await authenticatedBrowserFetch(`${API_BASE_URL}/api/invoices/${id}/`, {
-    method: "PATCH",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(payload),
-  })
-
-  const data = await response.json().catch(() => ({}))
-
-  if (!response.ok) {
-    throw new Error(extractErrorMessage(data) || `Failed to update invoice #${id}.`)
-  }
-
-  return data
-}
-
-// =====================================================
-// PAYMENT API METHODS
-// =====================================================
-
-export async function getPayments(params?: {
-  sales_invoice?: number
-  customer?: number
-}): Promise<Payment[]> {
-  const query = new URLSearchParams()
-  if (params?.sales_invoice) query.set("sales_invoice", String(params.sales_invoice))
-  if (params?.customer) query.set("customer", String(params.customer))
-
-  const queryString = query.toString() ? `?${query.toString()}` : ""
-  const response = await authenticatedBrowserFetch(`${API_BASE_URL}/api/payments/${queryString}`, {
-    cache: "no-store",
-  })
-
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}))
-    throw new Error(extractErrorMessage(errorData) || "Failed to fetch payments.")
-  }
-
-  const data = await response.json()
-  return Array.isArray(data) ? data : data.results || []
-}
-
-export async function getPayment(id: number | string): Promise<Payment> {
-  const response = await authenticatedBrowserFetch(`${API_BASE_URL}/api/payments/${id}/`, {
-    cache: "no-store",
-  })
-
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}))
-    throw new Error(extractErrorMessage(errorData) || `Failed to fetch payment #${id}.`)
-  }
-
-  return response.json()
-}
-
-export async function recordPayment(payload: RecordPaymentPayload): Promise<Payment> {
-  const response = await authenticatedBrowserFetch(`${API_BASE_URL}/api/payments/`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(payload),
-  })
-
-  const data = await response.json().catch(() => ({}))
-
-  if (!response.ok) {
-    throw new Error(extractErrorMessage(data) || "Failed to record payment.")
-  }
-
-  return data
-}
-
-export async function deletePayment(id: number | string): Promise<void> {
-  const response = await authenticatedBrowserFetch(`${API_BASE_URL}/api/payments/${id}/`, {
     method: "DELETE",
   })
-
   if (!response.ok) {
     const data = await response.json().catch(() => ({}))
-    throw new Error(extractErrorMessage(data) || `Failed to delete payment #${id}.`)
+    throw new Error(extractErrorMessage(data) || `Failed to delete invoice draft #${id}.`)
   }
 }

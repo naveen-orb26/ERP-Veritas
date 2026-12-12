@@ -130,6 +130,13 @@ const STATUS_CONFIG: Record<
     dot: "bg-emerald-400",
   },
 
+  POSTED_TO_TALLY: {
+    label: "Entered in Tally",
+    className:
+      "border-emerald-600 bg-emerald-900/20 text-emerald-400",
+    dot: "bg-emerald-400",
+  },
+
   PARTIAL: {
     label: "Partially Paid",
     className:

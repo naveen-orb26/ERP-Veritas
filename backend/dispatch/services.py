@@ -72,72 +72,23 @@ def validate_dispatch(sales_line, dispatch_quantity):
         )
 
 
-def generate_invoice_for_dispatch_service(dispatch_id, remarks=""):
+def generate_invoice_for_dispatch_service(dispatch_id, remarks="", user=None, ip_address=None):
     """
-    Generates a SalesInvoice from a Dispatch record.
-    Enforces:
-    - Dispatch must be in DISPATCHED or DELIVERED status (PREPARED is strictly blocked).
-    - Invoices are derived from actual DispatchItem quantities.
-    - Prevents double-invoicing: only items with uninvoiced_quantity > 0 are billed.
-    - If all items already billed, raises ValidationError.
+    Generates an invoice draft (for manual entry into Tally) from a Dispatch.
+    Kept for existing callers; the logic lives in invoicing.services:
+    - Dispatch must be DISPATCHED or DELIVERED (PREPARED is blocked).
+    - Quantities come from actual uninvoiced dispatched quantities.
+    - Rate and GST come from the Sales Order line.
+    - Raises django.core.exceptions.ValidationError when nothing is left to invoice.
     """
-    from django.db import transaction
-    from django.core.exceptions import ValidationError
-    from django.utils import timezone
-    from dispatch.models import Dispatch
-    from invoicing.models import SalesInvoice, SalesInvoiceItem
+    from invoicing.services import generate_invoice_draft_for_dispatch
 
-    with transaction.atomic():
-        dispatch = Dispatch.objects.select_for_update().get(pk=dispatch_id)
-
-        if not dispatch.is_eligible_for_invoice:
-            raise ValidationError(
-                f"Cannot generate invoice for dispatch in '{dispatch.status}' status. "
-                f"Goods must be DISPATCHED before an invoice can be generated."
-            )
-
-        items_to_invoice = []
-        for item in dispatch.items.select_related("sales_order_line", "sales_order_line__product").all():
-            uninvoiced = item.uninvoiced_quantity
-            if uninvoiced > 0:
-                items_to_invoice.append((item, uninvoiced))
-
-        if not items_to_invoice:
-            raise ValidationError(
-                f"Dispatch {dispatch.dispatch_number} has already been fully invoiced. "
-                f"Zero uninvoiced quantities remain."
-            )
-
-        existing_count = SalesInvoice.objects.filter(dispatch=dispatch).count() + 1
-        invoice_number = f"INV-{dispatch.dispatch_number}-{existing_count:02d}"
-
-        invoice = SalesInvoice.objects.create(
-            invoice_number=invoice_number,
-            customer=dispatch.sales_order.customer,
-            sales_order=dispatch.sales_order,
-            dispatch=dispatch,
-            invoice_date=timezone.localdate(),
-            remarks=remarks,
-        )
-
-        total_amount = 0
-        for item, qty in items_to_invoice:
-            rate = item.sales_order_line.unit_price
-            amount = qty * rate
-            total_amount += amount
-            SalesInvoiceItem.objects.create(
-                invoice=invoice,
-                dispatch_item=item,
-                sales_order_line=item.sales_order_line,
-                product=item.sales_order_line.product,
-                quantity=qty,
-                rate=rate,
-                amount=amount,
-            )
-
-        invoice.total_amount = total_amount
-        invoice.save(update_fields=["total_amount"])
-        return invoice
+    return generate_invoice_draft_for_dispatch(
+        dispatch_id,
+        user=user,
+        remarks=remarks,
+        ip_address=ip_address,
+    )
 
 
 def confirm_delivery_service(dispatch_id, delivered_date=None, delivery_proof_ref="", notes=""):
