@@ -456,6 +456,10 @@ export default function DispatchForm({
                     {totalQuantity.toLocaleString()}{" "}
                     <span className="text-sm font-normal text-zinc-400">units</span>
                   </p>
+                  <p className="mt-1 text-xs text-zinc-500">
+                    Saved as <strong className="text-zinc-300">Prepared</strong>: packets are reserved for this shipment.
+                    Use “Confirm Dispatch” on the next screen when the goods leave the factory.
+                  </p>
                 </div>
 
                 <button
@@ -463,7 +467,7 @@ export default function DispatchForm({
                   disabled={submitting || totalQuantity <= 0}
                   className="rounded-lg bg-green-600 px-8 py-3 text-sm font-semibold text-white shadow-md transition hover:bg-green-500 disabled:opacity-50"
                 >
-                  {submitting ? "Creating Dispatch..." : "Create Dispatch Shipment"}
+                  {submitting ? "Preparing Dispatch..." : "Prepare Dispatch"}
                 </button>
               </div>
             </div>

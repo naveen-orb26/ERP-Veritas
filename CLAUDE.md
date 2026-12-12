@@ -30,6 +30,12 @@ This section was written after a full read of the actual code. Where it conflict
 
 - Baseline (before P1-T1): Django check clean, no pending migrations, 147 backend tests pass, `tsc --noEmit` clean.
 - After P1-T1: **160 backend tests pass** (147 + 13 in `invoicing/tests_tally_drafts.py`), `tsc` clean, ESLint clean on changed files, `npm run build` succeeds. The test run no longer touches the dev DB.
+- After the dispatch-continuity fix (12 Dec 2026): **163 backend tests pass** (+3 in `dispatch/tests.py`), `tsc` clean, `npm run build` succeeds. `components/dispatch/dispatch-form.tsx` has 13 pre-existing ESLint errors (`any`, setState in effect); not touched while Dispatch is frozen.
+- **Dev DB cleaned (12 Dec 2026).** Backup: `backend/backups/db_before_cleanup_2026-12-12_21-16.sqlite3`. Removed all records created by the old import-time scripts (1,228 sales orders, 36 customers, 65 products, 31 users and their production/inspection/packet/dispatch/invoice chains). Kept: sales orders `SO-2026-00001`–`00026` (customers Oneplus, Arvind; products 1–6) and their chains, all purchase/raw-material/recipe/GRN/inventory data, users `admin@example.com` and `auditor@vrt.com`. FK and integrity checks clean.
+- **Local test users:** `python manage.py seed_dev_users` creates `owner|admin|manager|employee@veritas.test`; passwords are generated into `backend/dev_test_users.local.json` (git-ignored). Refuses to run with `DEBUG=False`.
+- **Run locally:** `.claude/launch.json` defines `backend` (runserver :8000) and `frontend` (next dev :3000).
+- **End-to-end verified (12 Dec 2026):** order → production request → job card → batch (4 stages) → inspection (980 accepted / 20 rejected) → packets → dispatch #1 via API, dispatch #2 in the browser: Prepare → Confirm Dispatch → invoice draft → adjust 490→400 → Mark Entered in Tally → draft remaining 90 → Confirm Delivery. Order correctly stays `PARTIALLY_DISPATCHED` (980 of 1,000; shortage visible). No console errors. Test order `SO-2026-00027` remains in the dev DB.
+- Known API quirk (not changed): `POST /api/sales-orders/` returns the input fields without `id`, and the list serializer has no `remarks`.
 - Dev DB backed up to `backend/backups/db_before_tally_drafts_2026-12-12_19-25.sqlite3` (git-ignored) before applying `invoicing.0004_tally_invoice_drafts`.
 - Git baseline: commit `af258c9` on branch `p1-tally-invoice-drafts`. Before it, all Phase 3A–3E / P0 / P1-B1 work and most of `frontend/lib/` had never been committed.
 - `.gitignore` previously had a Python `lib/` rule that silently ignored `frontend/lib/` (all API clients). Now anchored to the repo root (`/lib/`).
@@ -49,8 +55,8 @@ This section was written after a full read of the actual code. Where it conflict
 10. A pre-existing `frontend/lib/api/invoicing-client.ts` used query filters the backend ignored and typed fields no serializer returned (corrected in P1-T1).
 11. Django `SECRET_KEY` is a committed development key in `core/settings.py`; must be moved to environment config before any deployment.
 12. **Dispatch action endpoints were broken (fixed in P1-T1).** `dispatch/views.py` imported `Response`/`http_status` inside the class body, so `/dispatch/{id}/dispatch/`, `/confirm-delivery/` and `/generate-invoice/` raised `NameError` (HTTP 500). Imports moved to module level.
-13. **Standalone scripts were mutating the dev database (fixed).** `backend/test_phase3*.py` were plain scripts that call `django.setup()` and create records at import time. Django test discovery imported them before switching to the test DB, so every `manage.py test` wrote into `db.sqlite3` (the dev DB holds ~1,254 sales orders, mostly such leftovers — not cleaned). Renamed to `backend/manual_phase3*.py`; run them manually only against a throwaway DB.
-14. **New dispatches skip PREPARED in practice.** `Dispatch.status` defaults to `DISPATCHED` and the dispatch form does not send `status`, so the PREPARED → "Confirm Dispatch" step is never used from the UI. Open question for the owner; not changed.
+13. **Standalone scripts were mutating the dev database (fixed).** `backend/test_phase3*.py` were plain scripts that call `django.setup()` and create records at import time. Django test discovery imported them before switching to the test DB, so every `manage.py test` wrote into `db.sqlite3` (the dev DB held ~1,254 sales orders, mostly such leftovers — cleaned 12 Dec 2026, see §0.2). Renamed to `backend/manual_phase3*.py`; run them manually only against a throwaway DB.
+14. **New dispatches skipped PREPARED in practice (fixed 12 Dec 2026, owner decision).** `DispatchSerializer.create` now always creates `PREPARED` (any client-sent status is ignored) and is atomic: one invalid item leaves no half-created dispatch. Goods ship only via "Confirm Dispatch" (`POST /api/dispatch/{id}/dispatch/`). The form button reads "Prepare Dispatch". The model default (`DISPATCHED`) is unchanged so frozen-module tests keep working; services that build dispatches directly still pass their own status.
 15. Frontend dispatch page showed `{}` instead of backend error text (thrown `Error` objects were passed to a JSON-only formatter). Fixed in P1-T1.
 
 ---
@@ -767,7 +773,7 @@ Unchanged from P1-B1. Not used by the UI (D3).
 - `frontend/lib/api/invoicing-client.ts` / `invoicing-server.ts` — contracts match the serializer exactly.
 - `components/dispatch/invoice-drafts-card.tsx` — dispatch detail shows all drafts for the dispatch (items, HSN, rate, taxable, GST split, totals, approved-excess flag) with "Adjust Quantities", "Mark Entered in Tally", "Correct Tally Reference" and "Delete Draft". "Generate Invoice Draft" / "Draft Remaining Units" appears while the dispatch has unbilled units.
 - `dispatch-client.ts` no longer duplicates invoice types; `getDispatchById` added for client reloads.
-- Not yet verified by clicking through in a browser (API paths are covered by backend tests).
+- Verified in the browser on 12 Dec 2026 (generate, adjust, mark in Tally, second draft for the remainder, delivery).
 - No invoice register page yet (P1-T2).
 
 ## 12.4 P1-B1 History (frozen)
@@ -970,7 +976,7 @@ Draft generation from dispatch with order rate, excess rate and GST; quantity ad
 
 ### P2-A — Role Hierarchy and Access Control
 **Status: PLANNED; NEEDS OWNER-CONFIRMED PERMISSION MATRIX**
-Roles: `owner` > `admin` > `manager` > `employee`. Apply per-module backend permissions (classes already in `core/permissions.py`), close `AllowAny` on the dashboard, gate frontend routes/menu by role, tests per role. Matrix must come from the owner.
+Owner asked for four roles: **admin, board, manager, staff**, split by sensitivity. A proposed matrix was presented on 12 Dec 2026 and is **awaiting approval** — do not implement until approved. Proposal: rename `owner`→`board`, `employee`→`staff` (data migration); admin = everything incl. user management; board = all business data, analytics, activity log, commercial approvals; manager = operations + commercial (prices, sales orders, surplus/shortage decisions, invoice drafts), no analytics; staff = shop-floor (batches, inspection, packing, prepare/confirm dispatch, delivery, GRN receipt), no prices. Then apply backend permissions per module (`core/permissions.py`), close `AllowAny` on the dashboard, gate frontend routes/menu by role, tests per role.
 
 ### P2-B — Activity Log Coverage
 **Status: PLANNED**

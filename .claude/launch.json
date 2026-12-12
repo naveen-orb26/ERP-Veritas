@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "backend",
+      "runtimeExecutable": "E:/VRT/ERP-Veritas/backend/venv/Scripts/python.exe",
+      "runtimeArgs": ["E:/VRT/ERP-Veritas/backend/manage.py", "runserver", "8000", "--noreload"],
+      "port": 8000
+    },
+    {
+      "name": "frontend",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "E:/VRT/ERP-Veritas/frontend", "run", "dev"],
+      "port": 3000
+    }
+  ]
+}

@@ -1,3 +1,5 @@
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
 from rest_framework import serializers
 
 from .models import (
@@ -179,17 +181,35 @@ class DispatchSerializer(
             []
         )
 
-        dispatch = Dispatch.objects.create(
-            **validated_data
-        )
+        # Every new dispatch starts as PREPARED (packets reserved, goods still
+        # in the factory). Shipping happens only through the explicit
+        # "Confirm Dispatch" action (POST /api/dispatch/{id}/dispatch/), which
+        # moves packets to DISPATCHED and updates fulfilment.
+        validated_data["status"] = "PREPARED"
 
-        for item in items:
+        if not items:
+            raise serializers.ValidationError(
+                {"items": "Add at least one item to dispatch."}
+            )
 
-            DispatchItem.objects.create(
+        # All-or-nothing: a failing item must not leave an empty dispatch behind.
+        try:
+            with transaction.atomic():
+                dispatch = Dispatch.objects.create(
+                    **validated_data
+                )
 
-                dispatch=dispatch,
+                for item in items:
 
-                **item
+                    DispatchItem.objects.create(
+
+                        dispatch=dispatch,
+
+                        **item
+                    )
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(
+                {"detail": " ".join(exc.messages)}
             )
 
         return dispatch
