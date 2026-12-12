@@ -1594,8 +1594,8 @@ PurchaseOrderForm({
       formData.lines.reduce(
 
         (
-          total,
-          line
+          total: number,
+          line: any
         ) =>
 
           total +
@@ -1620,8 +1620,8 @@ PurchaseOrderForm({
       formData.lines.reduce(
 
         (
-          total,
-          line
+          total: number,
+          line: any
         ) => {
 
           const base =

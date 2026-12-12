@@ -2,6 +2,8 @@
 
 import Link from "next/link"
 import SalesOrderActions from "@/components/sales/sales-order-actions"
+import SurplusDecisionCard from "@/components/sales/surplus-decision-card"
+import ShortageDecisionCard from "@/components/sales/shortage-decision-card"
 
 
 interface Props {
@@ -423,14 +425,14 @@ DetailView({
                     title="Remaining"
 
                     value={
-
                       line.remaining_to_dispatch
-
                     }
-
                   />
 
                 </div>
+
+                <SurplusDecisionCard line={line} />
+                <ShortageDecisionCard line={line} />
 
                 <div
                   className="

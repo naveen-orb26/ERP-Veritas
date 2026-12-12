@@ -141,6 +141,56 @@ PacketDetailPage({
             }
           />
 
+          <Row
+            label="Allocation Type"
+            value={
+              packet.allocation_type || "STOCK"
+            }
+          />
+
+          <Row
+            label="Reservation Status"
+            value={
+              packet.reservation_status || "UNRESERVED"
+            }
+          />
+
+          <Row
+            label="Destination Order"
+            value={
+              packet.sales_order_number || "—"
+            }
+          />
+
+          <Row
+            label="Destination Order Line"
+            value={
+              packet.sales_order_line ? `#${packet.sales_order_line}` : "—"
+            }
+          />
+
+          {(packet.originating_sales_order_line || packet.parent_packet || packet.is_split_packet) && (
+            <>
+              <div className="pt-2 border-t border-zinc-800 text-xs font-semibold text-purple-400">
+                Stock Allocation Provenance
+              </div>
+              <Row
+                label="Manufacturing Origin Line"
+                value={
+                  packet.originating_sales_order_line ? `Line #${packet.originating_sales_order_line}` : "Buffer Stock"
+                }
+              />
+              {packet.parent_packet && (
+                <Row
+                  label="Parent Split Packet"
+                  value={
+                    `Packet #${packet.parent_packet}`
+                  }
+                />
+              )}
+            </>
+          )}
+
         </div>
 
       </div>

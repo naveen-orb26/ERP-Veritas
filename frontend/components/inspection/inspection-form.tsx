@@ -56,29 +56,46 @@ InspectionForm({
     setLoading,
   ] = useState(false)
 
+  const [
+    prefillError,
+    setPrefillError,
+  ] = useState("")
+
   useEffect(() => {
 
     async function loadPrefill() {
 
-      const response =
-        await fetch(
-          `${API_BASE_URL}/api/inspection/prefill/?batch=${batchId}`,
-          {
-            credentials: "include",
-          }
-        )
+      try {
+        const response =
+          await fetch(
+            `${API_BASE_URL}/api/inspection/prefill/?batch=${batchId}`,
+            {
+              credentials: "include",
+            }
+          )
 
-      
-      console.log("Status:", response.status)
-      const data = await response.json()
-      
-      console.log("Status:", response.status)
-      console.log("Prefill:", data)
+        const contentType = response.headers.get("content-type")
+        let data: any
+        if (contentType && contentType.includes("application/json")) {
+          data = await response.json()
+        } else {
+          const text = await response.text()
+          throw new Error(text.slice(0, 150) || "Failed to load prefill details from server.")
+        }
 
-      setPrefill(data)  
+        if (!response.ok) {
+          throw new Error(data.detail || data.non_field_errors?.[0] || "Failed to load batch inspection prefill.")
+        }
+
+        setPrefill(data)
+      } catch (err: any) {
+        setPrefillError(err.message || "Failed to load batch details for inspection.")
+      }
     }
 
-    loadPrefill()
+    if (batchId) {
+      loadPrefill()
+    }
 
   }, [batchId])
 
@@ -89,81 +106,124 @@ InspectionForm({
 
     e.preventDefault()
 
+    if (loading) return
+
+    const remainingQty =
+      prefill?.inspection?.remaining_quantity
+      ?? prefill?.remaining_for_inspection
+      ?? prefill?.production?.planned_quantity
+      ?? 0
+
+    if (accepted + rejected !== remainingQty) {
+      setError(
+        `Accepted (${accepted}) + Rejected (${rejected}) must equal required quantity (${remainingQty}).`
+      )
+      return
+    }
+
     setError("")
 
     setLoading(true)
 
     try {
 
-    const inspection = await createInspection({
+      const inspection = await createInspection({
 
-      batch: batchId,
+        batch: batchId,
 
-      accepted_quantity: accepted,
+        accepted_quantity: accepted,
 
-      rejected_quantity: rejected,
+        rejected_quantity: rejected,
 
-      remarks,
+        remarks,
 
-    })
+      })
 
-    router.replace(
-      `/inspection/${inspection.id}`
-    )
-
-   } catch (error: any) {
-
-  try {
-
-    const parsed =
-      JSON.parse(
-        error.message
+      router.replace(
+        `/inspection/${inspection.id}`
       )
 
-    setError(
+    } catch (error: any) {
 
-      parsed.non_field_errors?.[0]
+      try {
 
-      ||
+        const parsed =
+          JSON.parse(
+            error.message
+          )
 
-      parsed.detail
+        setError(
 
-      ||
+          parsed.non_field_errors?.[0]
 
-      "Failed to create inspection."
-    )
+          ||
 
-  } catch {
+          parsed.detail
 
-    setError(
-      error.message
-    )
-  }
+          ||
 
-} finally {
+          "Failed to create inspection."
+        )
+
+      } catch {
+
+        setError(
+          error.message
+        )
+      }
+
+    } finally {
 
       setLoading(false)
     }
   }
 
-  if (!prefill) {
-
-    console.log("Prefill is still null")
-
+  if (prefillError) {
     return (
-      <div className="p-8 text-white">
-        Loading...
+      <div className="p-8 text-white max-w-3xl mx-auto">
+        <h1 className="mb-4 text-3xl font-bold">
+          Inspection Unavailable
+        </h1>
+        <div className="rounded-xl border border-red-800 bg-red-900/20 p-6 text-red-300">
+          <p className="font-medium">{prefillError}</p>
+          <div className="mt-6 flex gap-4">
+            <button
+              onClick={() => router.push(`/production/batches/${batchId}`)}
+              className="rounded-lg bg-zinc-800 px-4 py-2 text-sm font-medium hover:bg-zinc-700"
+            >
+              Back to Batch
+            </button>
+            <button
+              onClick={() => router.push("/inspection")}
+              className="rounded-lg bg-zinc-800 px-4 py-2 text-sm font-medium hover:bg-zinc-700"
+            >
+              Inspection List
+            </button>
+          </div>
+        </div>
       </div>
     )
   }
 
-  if (
-    prefill.remaining_for_inspection <= 0
-    ) {
+  if (!prefill) {
+
+    return (
+      <div className="p-8 text-white">
+        Loading inspection details...
+      </div>
+    )
+  }
+
+  const remainingInspection =
+    prefill.inspection?.remaining_quantity
+    ?? prefill.remaining_for_inspection
+    ?? 0
+
+  if (remainingInspection <= 0) {
 
     return (
 
-        <div className="p-8 text-white">
+        <div className="p-8 text-white max-w-3xl mx-auto">
 
         <h1
             className="
@@ -185,14 +245,30 @@ InspectionForm({
             "
         >
 
-            This batch has already
-            been fully inspected.
+            <p className="text-green-300">
+              This batch has already been fully inspected.
+            </p>
+
+            <div className="mt-6 flex gap-4">
+              <button
+                onClick={() => router.push(`/production/batches/${batchId}`)}
+                className="rounded-lg bg-zinc-800 px-4 py-2 text-sm font-medium hover:bg-zinc-700"
+              >
+                Back to Batch
+              </button>
+              <button
+                onClick={() => router.push("/inspection")}
+                className="rounded-lg bg-zinc-800 px-4 py-2 text-sm font-medium hover:bg-zinc-700"
+              >
+                Inspection List
+              </button>
+            </div>
 
         </div>
 
         </div>
     )
-    }
+  }
 
   return (
 

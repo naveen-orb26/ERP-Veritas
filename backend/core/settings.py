@@ -26,7 +26,7 @@ SECRET_KEY = 'django-insecure-)t^ihr5)59=l-a4s*bpp)&-1a*3$8)ha8h2($sa$vyvj@3r4_$
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = ["localhost", "127.0.0.1", "testserver", "*"]
 
 CORS_ALLOW_CREDENTIALS = True
 # Restrict unauthorized access to the API   

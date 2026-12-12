@@ -27,6 +27,10 @@ class ProductionRequest(models.Model):
         ("PROJECTION", "Projection"),
 
         ("MANUAL", "Manual"),
+
+        ("SHORTAGE", "Shortage Recovery"),
+
+        ("REWORK", "Stock Rework"),
     ]
 
     STATUS_CHOICES = [
@@ -175,6 +179,25 @@ class Production(models.Model):
 
     planned_quantity = models.PositiveIntegerField()
 
+    is_shortage_recovery = models.BooleanField(
+        default=False,
+        help_text="True if this Job Card was scheduled to recover an unfulfilled shortage"
+    )
+
+    parent_job_card = models.ForeignKey(
+        "self",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="shortage_job_cards",
+        help_text="Parent Job Card for shortage recovery operations"
+    )
+
+    is_rework = models.BooleanField(
+        default=False,
+        help_text="True if this Job Card is executing a stock rework operation"
+    )
+
     production_date = models.DateField(
         default=timezone.localdate
     )
@@ -312,6 +335,51 @@ class Production(models.Model):
     def can_create_batch(self):
 
         return self.remaining_to_batch > 0
+
+    @property
+    def is_production_complete(self):
+
+        return (
+            self.batches.exists()
+            and
+            not self.batches.exclude(
+                status__in=[
+                    "PRODUCTION_COMPLETE",
+                    "INSPECTION_COMPLETE",
+                    "PACKING_COMPLETE",
+                    "COMPLETED",
+                ]
+            ).exists()
+        )
+
+    @property
+    def is_inspection_complete(self):
+
+        return (
+            self.batches.exists()
+            and
+            not self.batches.exclude(
+                status__in=[
+                    "INSPECTION_COMPLETE",
+                    "PACKING_COMPLETE",
+                    "COMPLETED",
+                ]
+            ).exists()
+        )
+
+    @property
+    def is_packing_complete(self):
+
+        return (
+            self.batches.exists()
+            and
+            not self.batches.exclude(
+                status__in=[
+                    "PACKING_COMPLETE",
+                    "COMPLETED",
+                ]
+            ).exists()
+        )
     
     
     def generate_materials(self):
@@ -459,6 +527,8 @@ class ProductionBatch(models.Model):
         ("IN_PROGRESS", "In Progress"),
         ("PRODUCTION_COMPLETE", "Production Complete"),
         ("INSPECTION_COMPLETE", "Inspection Complete"),
+        ("PACKING_COMPLETE", "Packing Complete"),
+        ("COMPLETED", "Completed"),
         ("ON_HOLD", "On Hold"),
         ("CANCELLED", "Cancelled"),
     ]
@@ -503,6 +573,28 @@ class ProductionBatch(models.Model):
     end_time = models.DateTimeField(
         blank=True,
         null=True
+    )
+
+    is_frozen = models.BooleanField(
+        default=False,
+        help_text="True if batch was frozen by management closure of the originating SalesOrderLine."
+    )
+
+    frozen_at = models.DateTimeField(
+        null=True,
+        blank=True
+    )
+
+    frozen_by = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="frozen_batches"
+    )
+
+    frozen_reason = models.TextField(
+        blank=True
     )
         
     def create_default_stages(self):
@@ -660,6 +752,18 @@ class ProductionBatch(models.Model):
 
             return "Production Complete"
 
+        if self.status == "INSPECTION_COMPLETE":
+
+            return "Inspection Complete"
+
+        if self.status == "PACKING_COMPLETE":
+
+            return "Packing Complete"
+
+        if self.status == "COMPLETED":
+
+            return "Completed"
+
         stage = (
 
             self.stages
@@ -713,6 +817,19 @@ class ProductionBatch(models.Model):
         }
     
     def clean(self):
+
+        if self.pk:
+            orig = ProductionBatch.objects.filter(pk=self.pk).values("is_frozen", "status").first()
+            if orig and orig["is_frozen"] and not self.is_frozen:
+                pass
+            elif orig and orig["is_frozen"] and orig["status"] != self.status:
+                raise ValidationError(f"Batch {self.batch_number} is frozen and its status cannot be changed.")
+
+        if not self.pk and self.production_id:
+            pr = getattr(self.production, "production_request", None)
+            line = getattr(pr, "sales_order_line", None) if pr else None
+            if line and line.is_production_closed and not self.production.is_shortage_recovery:
+                raise ValidationError(f"Cannot create new batch for closed Sales Order Line {line}.")
 
         if not self.production_id:
             return
@@ -808,6 +925,16 @@ class ProductionBatch(models.Model):
             self.create_default_stages()
     
     @property
+    def is_production_complete(self):
+
+        return self.status in [
+            "PRODUCTION_COMPLETE",
+            "INSPECTION_COMPLETE",
+            "PACKING_COMPLETE",
+            "COMPLETED",
+        ]
+
+    @property
     def inspection_completed(self):
 
         return (
@@ -889,6 +1016,20 @@ class BatchStage(models.Model):
     remarks = models.TextField(
         blank=True
     )
+
+    def clean(self):
+        super().clean()
+        if self.batch_id and getattr(self.batch, "is_frozen", False):
+            if self.pk:
+                orig = BatchStage.objects.filter(pk=self.pk).values("status").first()
+                if orig and orig["status"] != self.status:
+                    raise ValidationError(f"Cannot update stage on frozen batch {self.batch.batch_number}.")
+            else:
+                raise ValidationError(f"Cannot add stage on frozen batch {self.batch.batch_number}.")
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        super().save(*args, **kwargs)
 
     class Meta:
 

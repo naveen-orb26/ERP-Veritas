@@ -1,502 +1,337 @@
 "use client"
 
+import { usePathname } from "next/navigation"
+import Link from "next/link"
+import { motion, AnimatePresence } from "framer-motion"
 import {
-  BarChart3,
-  Factory,
   LayoutDashboard,
+  Building2,
+  Boxes,
+  Compass,
+  FileText,
+  Receipt,
   Package,
-  PanelLeft,
-  Settings,
+  ScrollText,
+  Warehouse,
+  Users,
   ShoppingCart,
+  Tag,
+  FlaskConical,
+  Factory,
+  ShieldCheck,
+  Box,
   Truck,
+  Activity,
+  LucideIcon,
+  Wrench,
 } from "lucide-react"
 
-import { motion } from "framer-motion"
-
 import { useUI } from "@/providers/ui-provider"
+import { cn } from "@/lib/utils"
 
-const navigation = [
+export interface NavItem {
+  title: string
+  href: string
+  icon: LucideIcon
+}
 
+export interface NavGroup {
+  section: string
+  items: NavItem[]
+}
+
+export const navigationGroups: NavGroup[] = [
   {
-
-    section: "Procurement",
-
+    section: "Overview",
     items: [
-
+      {
+        title: "Dashboard",
+        href: "/",
+        icon: LayoutDashboard,
+      },
+    ],
+  },
+  {
+    section: "Procurement",
+    items: [
       {
         title: "Vendors",
         href: "/vendors",
+        icon: Building2,
       },
-
       {
         title: "Raw Materials",
         href: "/raw-materials",
+        icon: Boxes,
       },
-
       {
         title: "Material Sources",
         href: "/material-sources",
+        icon: Compass,
       },
-
+      {
+        title: "Purchase Orders",
+        href: "/purchase-orders",
+        icon: FileText,
+      },
       {
         title: "GRNs",
         href: "/grns",
+        icon: Receipt,
       },
     ],
   },
-
-
   {
-
     section: "Inventory",
-
     items: [
-
       {
-        title: "Inventory",
+        title: "Inventory Stock",
         href: "/inventory",
+        icon: Package,
       },
-
+      {
+        title: "Finished Stock",
+        href: "/stock",
+        icon: Boxes,
+      },
+      {
+        title: "Rework Operations",
+        href: "/stock/rework",
+        icon: Wrench,
+      },
       {
         title: "Stock Ledger",
         href: "/inventory/ledger",
+        icon: ScrollText,
       },
-
       {
         title: "Warehouses",
         href: "/warehouses",
+        icon: Warehouse,
       },
     ],
   },
-
-
   {
-
     section: "Sales",
-
     items: [
-
       {
         title: "Customers",
         href: "/customers",
+        icon: Users,
+      },
+      {
+        title: "Sales Orders",
+        href: "/sales",
+        icon: ShoppingCart,
+      },
+      {
+        title: "Products Catalog",
+        href: "/products",
+        icon: Tag,
+      },
+      {
+        title: "Dev Samples",
+        href: "/development-samples",
+        icon: FlaskConical,
       },
     ],
   },
-
-
   {
-
-    section: "Production",
-
+    section: "Production & Fulfillment",
     items: [
-
       {
         title: "Production",
         href: "/production",
+        icon: Factory,
       },
-
       {
-        title: "Packing",
+        title: "Inspection",
+        href: "/inspection",
+        icon: ShieldCheck,
+      },
+      {
+        title: "Packing Hub",
         href: "/packing",
+        icon: Box,
+      },
+      {
+        title: "Dispatch",
+        href: "/dispatch",
+        icon: Truck,
       },
     ],
   },
 ]
 
 export function Sidebar() {
+  const { sidebarCollapsed, toggleSidebar } = useUI()
+  const pathname = usePathname()
 
-  const {
-    sidebarCollapsed,
-    toggleSidebar,
-  } = useUI()
+  const isItemActive = (href: string) => {
+    if (href === "/") {
+      return pathname === "/"
+    }
+    if (href === "/stock") {
+      return pathname === "/stock" || (pathname.startsWith("/stock/") && !pathname.startsWith("/stock/rework"))
+    }
+    return pathname.startsWith(href)
+  }
 
   return (
-
     <motion.aside
       animate={{
-        width:
-          sidebarCollapsed
-            ? 96
-            : 300,
+        width: sidebarCollapsed ? 80 : 280,
       }}
       transition={{
         type: "spring",
-        stiffness: 170,
-        damping: 26,
+        stiffness: 260,
+        damping: 30,
       }}
-      className="
-        fixed
-        left-0
-        top-0
-        z-50
-        hidden
-        h-screen
-        border-r
-        border-white/5
-        bg-[#081120]/95
-        backdrop-blur-2xl
-        md:flex
-        md:flex-col
-      "
+      className="fixed left-0 top-0 z-50 hidden h-screen border-r border-white/5 bg-[#081120]/95 backdrop-blur-2xl md:flex md:flex-col overflow-hidden"
     >
+      {/* Background Ambient Glow */}
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(132,204,22,0.08),transparent_40%)]" />
 
-      {/* Glow */}
-
-      <div
-        className="
-          pointer-events-none
-          absolute
-          inset-0
-          bg-[radial-gradient(circle_at_top,rgba(132,204,22,0.10),transparent_35%)]
-        "
-      />
-
-      {/* Content */}
-
-      <div
-        className="
-          relative
-          flex
-          h-full
-          flex-col
-          overflow-hidden
-          px-4
-          py-5
-        "
-      >
-
-        {/* Header */}
-
-        <motion.div
-          animate={{
-            alignItems:
-              sidebarCollapsed
-                ? "center"
-                : "stretch",
-          }}
-          transition={{
-            duration: 0.22,
-          }}
-          className="
-            mb-8
-            flex
-            flex-col
-          "
+      {/* Top Header / Brand Row */}
+      <div className="relative z-10 shrink-0 px-4 pt-5 pb-4 border-b border-white/5">
+        <div
+          className={cn(
+            "flex items-center",
+            sidebarCollapsed ? "justify-center" : "justify-start"
+          )}
         >
-
-          {/* Top Row */}
-
-          <div
-            className="
-              flex
-              w-full
-              items-center
-              overflow-hidden
-            "
-          >
-
-            {/* Orb */}
-
-            <motion.div
-              animate={{
-                boxShadow:
-                  sidebarCollapsed
-                    ? "0 0 32px rgba(132,255,0,0.18)"
-                    : "0 0 20px rgba(132,255,0,0.12)",
-              }}
-              transition={{
-                duration: 0.22,
-              }}
-              className="
-                flex
-                h-12
-                w-12
-                shrink-0
-                items-center
-                justify-center
-                rounded-2xl
-                bg-lime-400
-                text-lg
-                font-black
-                text-black
-              "
-            >
-              V
-            </motion.div>
-
-            {/* Brand Text */}
-
-            <motion.div
-              animate={{
-                opacity:
-                  sidebarCollapsed
-                    ? 0
-                    : 1,
-
-                x:
-                  sidebarCollapsed
-                    ? -10
-                    : 0,
-              }}
-              transition={{
-                duration: 0.18,
-              }}
-              className="
-                ml-3
-                overflow-hidden
-                whitespace-nowrap
-              "
-              style={{
-                width:
-                  sidebarCollapsed
-                    ? 0
-                    : 170,
-
-                pointerEvents:
-                  sidebarCollapsed
-                    ? "none"
-                    : "auto",
-              }}
-            >
-
-              <h1
-                className="
-                  text-lg
-                  font-bold
-                  tracking-wide
-                  text-white
-                "
-              >
-                ERP-Veritas
-              </h1>
-
-              <p
-                className="
-                  text-sm
-                  text-zinc-500
-                "
-              >
-                Operational Intelligence
-              </p>
-
-            </motion.div>
-
-          </div>
-
-        </motion.div>
-
-        {/* Rail Toggle */}
-
-        <motion.div
-          layout
-          transition={{
-            layout: {
-              duration: 0.28,
-              ease: [0.22, 1, 0.36, 1],
-            },
-          }}
-          className={`
-            flex
-
-            ${
-              sidebarCollapsed
-                ? "mb-2 justify-center -translate-x-[4px]"
-                : "-mt-20 mb-6 w-full justify-end"
-            }
-          `}
-        >
-
-          <motion.button
-            layout
-            whileTap={{
-              scale: 0.94,
-            }}
-            whileHover={{
-              scale: 1.03,
-            }}
-            animate={{
-              rotate:
-                sidebarCollapsed
-                  ? 180
-                  : 0,
-            }}
-            transition={{
-              duration: 0.24,
-              ease: "easeInOut",
-            }}
+          {/* V Brand Icon as Toggle Button */}
+          <button
+            type="button"
             onClick={toggleSidebar}
-            className="
-              flex
-              h-11
-              w-11
-              items-center
-              justify-center
-              rounded-2xl
-              border
-              border-white/5
-              bg-white/5
-              transition-all
-              duration-300
-              hover:bg-white/10
-            "
+            title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            className={cn(
+              "group flex items-center gap-3 overflow-hidden text-left focus:outline-none rounded-2xl transition-all duration-200",
+              sidebarCollapsed ? "justify-center" : "w-full"
+            )}
           >
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-lime-400 font-black text-black text-lg shadow-[0_0_24px_rgba(132,255,0,0.22)] transition-transform duration-200 group-hover:scale-105 group-active:scale-95 cursor-pointer">
+              V
+            </div>
 
-            <PanelLeft
-              className="
-                h-5
-                w-5
-                text-zinc-300
-              "
-            />
-
-          </motion.button>
-
-        </motion.div>
-
-        {/* Navigation */}
-
-        <nav
-          className="
-            flex
-            flex-1
-            flex-col
-            gap-2
-          "
-        >
-
-          {navigation.map((group) => (
-
-  <div
-    key={group.section}
-    className="mb-6"
-  >
-
-    <p
-      className="
-        mb-2
-        px-4
-        text-xs
-        font-semibold
-        uppercase
-        tracking-wider
-        text-zinc-500
-      "
-    >
-      {group.section}
-    </p>
-
-    <div
-      className="
-        flex
-        flex-col
-        gap-1
-      "
-    >
-
-      {group.items.map((item) => (
-
-        <a
-
-          key={item.title}
-
-          href={item.href}
-
-          className="
-            rounded-2xl
-            px-4
-            py-3
-            text-sm
-            font-medium
-            text-zinc-300
-            transition-all
-            hover:bg-lime-400/10
-          "
-        >
-          {item.title}
-        </a>
-      ))}
-
-    </div>
-
-  </div>
-))}
-
-        </nav>
-
-        {/* Footer */}
-
-        <motion.div
-          animate={{
-            opacity:
-              sidebarCollapsed
-                ? 0
-                : 1,
-
-            y:
-              sidebarCollapsed
-                ? 10
-                : 0,
-          }}
-          transition={{
-            duration: 0.16,
-          }}
-          className={`
-            overflow-hidden
-            rounded-2xl
-            border
-            border-lime-400/10
-            bg-lime-400/5
-
-            ${
-              sidebarCollapsed
-                ? "h-0 p-0"
-                : "mt-4 p-4"
-            }
-          `}
-        >
-
-          <div
-            className="
-              mb-2
-              flex
-              items-center
-              gap-2
-            "
-          >
-
-            <Settings
-              className="
-                h-4
-                w-4
-                text-lime-400
-              "
-            />
-
-            <span
-              className="
-                text-sm
-                font-semibold
-                text-white
-              "
-            >
-              System Status
-            </span>
-
-          </div>
-
-          <p
-            className="
-              text-sm
-              text-zinc-400
-            "
-          >
-            All operational services running normally.
-          </p>
-
-        </motion.div>
-
+            <AnimatePresence initial={false}>
+              {!sidebarCollapsed && (
+                <motion.div
+                  initial={{ opacity: 0, width: 0 }}
+                  animate={{ opacity: 1, width: "auto" }}
+                  exit={{ opacity: 0, width: 0 }}
+                  transition={{ duration: 0.2 }}
+                  className="overflow-hidden whitespace-nowrap"
+                >
+                  <h1 className="text-base font-bold tracking-tight text-white group-hover:text-lime-400 transition-colors">
+                    ERP-Veritas
+                  </h1>
+                  <p className="text-xs text-zinc-500 font-medium">
+                    Industrial Operations
+                  </p>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </button>
+        </div>
       </div>
 
+      {/* Middle Navigation - Scrollable Area */}
+      <div className="relative z-10 flex-1 overflow-y-auto overflow-x-hidden px-3 py-4 sidebar-scroll space-y-5">
+        {navigationGroups.map((group) => (
+          <div key={group.section} className="space-y-1">
+            {/* Section Heading or Minimal Divider */}
+            {sidebarCollapsed ? (
+              <div className="py-1">
+                <div className="h-[1px] w-6 mx-auto bg-white/10" />
+              </div>
+            ) : (
+              <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 select-none">
+                {group.section}
+              </p>
+            )}
+
+            {/* Nav Items */}
+            <div className="space-y-1">
+              {group.items.map((item) => {
+                const active = isItemActive(item.href)
+                const Icon = item.icon
+
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={cn(
+                      "group relative flex items-center rounded-xl transition-all duration-150 select-none",
+                      sidebarCollapsed
+                        ? "h-11 w-11 mx-auto justify-center"
+                        : "h-10 px-3 gap-3",
+                      active
+                        ? "bg-lime-400/15 text-lime-400 font-medium border border-lime-400/30 shadow-[0_0_16px_rgba(132,255,0,0.12)]"
+                        : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.05]"
+                    )}
+                  >
+                    {/* Minimalist Icon */}
+                    <Icon
+                      className={cn(
+                        "h-4 w-4 shrink-0 transition-colors duration-150",
+                        active
+                          ? "text-lime-400"
+                          : "text-zinc-400 group-hover:text-white"
+                      )}
+                    />
+
+                    {/* Nav Item Title (Expanded Mode) */}
+                    {!sidebarCollapsed && (
+                      <span className="truncate text-sm tracking-normal">
+                        {item.title}
+                      </span>
+                    )}
+
+                    {/* Floating Tooltip (Collapsed Mode) */}
+                    {sidebarCollapsed && (
+                      <div className="pointer-events-none absolute left-[calc(100%+12px)] top-1/2 -translate-y-1/2 z-50 hidden md:group-hover:flex items-center px-3 py-1.5 rounded-lg bg-[#0c1322] text-xs font-medium text-white whitespace-nowrap shadow-2xl border border-white/10 opacity-0 group-hover:opacity-100 transition-opacity duration-150">
+                        {item.title}
+                        {/* Tooltip Arrow */}
+                        <div className="absolute right-full top-1/2 -translate-y-1/2 border-[5px] border-transparent border-r-[#0c1322]" />
+                      </div>
+                    )}
+                  </Link>
+                )
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Footer / System Status */}
+      <div className="relative z-10 shrink-0 p-3 border-t border-white/5 bg-[#081120]/80">
+        {sidebarCollapsed ? (
+          <div
+            title="System Operational: Veritas Core Online"
+            className="flex h-10 w-10 mx-auto items-center justify-center rounded-xl bg-lime-400/10 text-lime-400 border border-lime-400/20"
+          >
+            <Activity className="h-4 w-4 animate-pulse" />
+          </div>
+        ) : (
+          <div className="flex items-center justify-between rounded-xl border border-white/5 bg-white/[0.02] p-2.5">
+            <div className="flex items-center gap-2.5 overflow-hidden">
+              <span className="relative flex h-2 w-2 shrink-0">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-lime-400 opacity-75" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-lime-400" />
+              </span>
+              <div className="overflow-hidden whitespace-nowrap">
+                <p className="text-xs font-semibold text-zinc-300">
+                  System Online
+                </p>
+                <p className="text-[10px] text-zinc-500 truncate">
+                  ERP Core v2.4 Active
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
     </motion.aside>
   )
 }

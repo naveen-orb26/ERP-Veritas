@@ -1,3 +1,4 @@
+from django.db import transaction
 from django.utils import timezone
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -154,6 +155,7 @@ class ProductionViewSet(
 
 
 
+from django.db import transaction
 from django.utils import timezone
 
 from rest_framework import status
@@ -202,53 +204,6 @@ class ProductionBatchViewSet(
 
         return ProductionBatchSerializer
 
-    @property
-    def current_stage(self):
-
-        if self.status == "PLANNED":
-
-            return "Not Started"
-
-        if self.status == "PRODUCTION_COMPLETE":
-
-            return "Production Complete"
-
-        stage = (
-
-            self.stages
-
-            .filter(
-                status="IN_PROGRESS"
-            )
-
-            .first()
-
-        )
-
-        if stage:
-
-            return stage
-
-        stage = (
-
-            self.stages
-
-            .filter(
-                status="PENDING"
-            )
-
-            .order_by("sequence")
-
-            .first()
-
-        )
-
-        if stage:
-
-            return stage
-
-        return "Production"
-
     @action(
         detail=True,
         methods=["post"],
@@ -259,103 +214,107 @@ class ProductionBatchViewSet(
         request,
         pk=None,
     ):
+        with transaction.atomic():
+            try:
+                batch = (
+                    ProductionBatch.objects
+                    .select_for_update()
+                    .get(pk=self.get_object().pk)
+                )
+            except ProductionBatch.DoesNotExist:
+                return Response(
+                    {"detail": "Batch not found."},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
 
-        batch = self.get_object()
+            if batch.is_frozen:
+                return Response(
+                    {
+                        "detail": f"Batch {batch.batch_number} is frozen due to production closure ({batch.frozen_reason}) and cannot be started."
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
 
-        if batch.status == "PRODUCTION_COMPLETE":
+            if batch.status in [
+                "PRODUCTION_COMPLETE",
+                "INSPECTION_COMPLETE",
+                "PACKING_COMPLETE",
+                "COMPLETED",
+            ]:
+                return Response(
+                    {
+                        "detail":
+                            "Production has already been completed."
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            active_stage = (
+                batch.stages
+                .select_for_update()
+                .filter(
+                    status="IN_PROGRESS"
+                )
+                .first()
+            )
+
+            if active_stage:
+                return Response(
+                    {
+                        "detail":
+                            "A stage is already in progress."
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            stage = (
+                batch.stages
+                .select_for_update()
+                .filter(
+                    status="PENDING"
+                )
+                .order_by("sequence")
+                .first()
+            )
+
+            if not stage:
+                return Response(
+                    {
+                        "detail":
+                            "No pending stage."
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            stage.status = "IN_PROGRESS"
+            if not stage.started_at:
+                stage.started_at = timezone.now()
+            stage.save()
+
+            if batch.status == "PLANNED":
+                batch.status = "IN_PROGRESS"
+                if not batch.start_time:
+                    batch.start_time = timezone.now()
+                batch.save(
+                    update_fields=[
+                        "status",
+                        "start_time",
+                    ]
+                )
+
+            from .workflow import update_production_workflow
+            update_production_workflow(batch)
+
+            batch.refresh_from_db()
 
             return Response(
-                {
-                    "detail":
-                        "Production has already been completed."
-                },
-                status=status.HTTP_400_BAD_REQUEST,
+                ProductionBatchSerializer(
+                    batch,
+                    context={
+                        "request": request
+                    }
+                ).data
             )
-
-        active_stage = (
-
-            batch.stages
-
-            .filter(
-                status="IN_PROGRESS"
-            )
-
-            .first()
-
-        )
-
-        if active_stage:
-
-            return Response(
-                {
-                    "detail":
-                        "A stage is already in progress."
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        stage = (
-
-            batch.stages
-
-            .filter(
-                status="PENDING"
-            )
-
-            .order_by("sequence")
-
-            .first()
-
-        )
-
-        if not stage:
-
-            return Response(
-                {
-                    "detail":
-                        "No pending stage."
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        stage.status = "IN_PROGRESS"
-
-        if not stage.started_at:
-
-            stage.started_at = timezone.now()
-
-        stage.save()
-
-        if batch.status == "PLANNED":
-
-            batch.status = "IN_PROGRESS"
-
-            if not batch.start_time:
-
-                batch.start_time = timezone.now()
-
-            batch.save(
-                update_fields=[
-                    "status",
-                    "start_time",
-                ]
-            )
-        from .workflow import update_production_workflow
-
-        update_production_workflow(batch)
-
-        batch.refresh_from_db()
-
-        return Response(
-
-            ProductionBatchSerializer(
-                batch,
-                context={
-                    "request": request
-                }
-            ).data
-
-        )
 
     @action(
         detail=True,
@@ -367,82 +326,83 @@ class ProductionBatchViewSet(
         request,
         pk=None,
     ):
+        with transaction.atomic():
+            try:
+                batch = (
+                    ProductionBatch.objects
+                    .select_for_update()
+                    .get(pk=self.get_object().pk)
+                )
+            except ProductionBatch.DoesNotExist:
+                return Response(
+                    {"detail": "Batch not found."},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
 
-        batch = self.get_object()
+            if batch.is_frozen:
+                return Response(
+                    {
+                        "detail": f"Batch {batch.batch_number} is frozen due to production closure ({batch.frozen_reason}) and stage progress is blocked."
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
 
-        stage = (
-
-            batch.stages
-
-            .filter(
-                status="IN_PROGRESS"
+            stage = (
+                batch.stages
+                .select_for_update()
+                .filter(
+                    status="IN_PROGRESS"
+                )
+                .order_by("sequence")
+                .first()
             )
 
-            .order_by("sequence")
+            if not stage:
+                return Response(
+                    {
+                        "detail":
+                            "No active stage."
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
 
-            .first()
+            stage.status = "COMPLETED"
+            stage.completed_at = timezone.now()
+            stage.save()
 
-        )
+            pending_exists = (
+                batch.stages
+                .select_for_update()
+                .filter(
+                    status="PENDING"
+                )
+                .exists()
+            )
 
-        if not stage:
+            if not pending_exists:
+                batch.status = "PRODUCTION_COMPLETE"
+                if not batch.end_time:
+                    batch.end_time = timezone.now()
+                batch.save(
+                    update_fields=[
+                        "status",
+                        "end_time",
+                    ]
+                )
+
+            from .workflow import update_production_workflow
+            update_production_workflow(batch)
+
+            batch.refresh_from_db()
 
             return Response(
-                {
-                    "detail":
-                        "No active stage."
-                },
-                status=status.HTTP_400_BAD_REQUEST,
+                ProductionBatchSerializer(
+                    batch,
+                    context={
+                        "request": request
+                    }
+                ).data
             )
-
-        stage.status = "COMPLETED"
-
-        stage.completed_at = timezone.now()
-
-        stage.save()
-
-        pending_exists = (
-
-            batch.stages
-
-            .filter(
-                status="PENDING"
-            )
-
-            .exists()
-
-        )
-
-        if not pending_exists:
-
-            batch.status = "PRODUCTION_COMPLETE"
-
-            if not batch.end_time:
-
-                batch.end_time = timezone.now()
-
-            batch.save(
-                update_fields=[
-                    "status",
-                    "end_time",
-                ]
-            )
-
-        from .workflow import update_production_workflow
-
-        update_production_workflow(batch)
-
-        batch.refresh_from_db()
-
-        return Response(
-
-            ProductionBatchSerializer(
-                batch,
-                context={
-                    "request": request
-                }
-            ).data
-
-    )
 
 class BatchStageViewSet(
     viewsets.ModelViewSet

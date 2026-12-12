@@ -13,21 +13,21 @@ interface Props {
 }
 
 export default async function JobCardPage({
-
   params,
-
 }: Props) {
-
-  const { id } = await params
-
-  const jobCard = await getJobCard(id)
-  console.log(jobCard)
-  return (  
-
-    <JobCardDetail jobCard={jobCard}/>
-    // <pre>{JSON.stringify(jobCard, null, 2)}</pre>
-
-
-  )
-
+  try {
+    const { id } = await params
+    console.log("[JobCardPage] Fetching id:", id)
+    const jobCard = await getJobCard(id)
+    console.log("[JobCardPage] jobCard received:", jobCard?.header?.job_card_number)
+    return <JobCardDetail jobCard={jobCard}/>
+  } catch (err: any) {
+    console.error("[JobCardPage] Error caught:", err)
+    return (
+      <div className="p-8 text-white">
+        <h1 className="text-xl font-bold text-red-400">Failed to load Job Card</h1>
+        <p className="mt-2 text-zinc-300">{err?.message || String(err)}</p>
+      </div>
+    )
+  }
 }

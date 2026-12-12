@@ -78,10 +78,10 @@ class FinishedGoodsStockSummaryView(APIView):
         stock = (
             FinishedStockPacket.objects
             .filter(status="IN_STOCK")
-            .values("product__product_name")
+            .values("packet__inspection__batch__production__product__product_name")
             .annotate(
                 packets_in_stock=Count("id"),
-                total_units=Sum("units_in_packet")
+                total_units=Sum("packet__units_in_packet")
             )
         )
 
@@ -91,7 +91,7 @@ class FinishedGoodsStockSummaryView(APIView):
 
             result.append(
                 {
-                    "product": row["product__product_name"],
+                    "product": row["packet__inspection__batch__production__product__product_name"],
                     "packets_in_stock": row["packets_in_stock"],
                     "total_units": row["total_units"] or 0,
                 }

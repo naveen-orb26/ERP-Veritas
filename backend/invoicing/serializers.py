@@ -20,6 +20,16 @@ class SalesInvoiceSerializer(serializers.ModelSerializer):
         many=True,
         read_only=True
     )
+    amount_paid = serializers.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        read_only=True
+    )
+    balance_due = serializers.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        read_only=True
+    )
 
     class Meta:
         model = SalesInvoice
@@ -27,9 +37,13 @@ class SalesInvoiceSerializer(serializers.ModelSerializer):
             "id",
             "invoice_number",
             "customer",
+            "dispatch",
+            "sales_order",
             "invoice_date",
             "due_date",
             "total_amount",
+            "amount_paid",
+            "balance_due",
             "status",
             "remarks",
             "items",
@@ -44,6 +58,8 @@ class SalesInvoiceCreateUpdateSerializer(serializers.ModelSerializer):
         fields = [
             "invoice_number",
             "customer",
+            "dispatch",
+            "sales_order",
             "invoice_date",
             "due_date",
             "total_amount",
@@ -53,45 +69,66 @@ class SalesInvoiceCreateUpdateSerializer(serializers.ModelSerializer):
         ]
 
     def create(self, validated_data):
-
+        from django.db import transaction
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        from rest_framework.exceptions import ValidationError as DRFValidationError
         items_data = validated_data.pop("items")
 
-        invoice = SalesInvoice.objects.create(
-            **validated_data
-        )
+        with transaction.atomic():
+            invoice = SalesInvoice(**validated_data)
+            try:
+                invoice.full_clean()
+            except DjangoValidationError as e:
+                raise DRFValidationError(e.message_dict if hasattr(e, 'message_dict') else e.messages)
+            invoice.save()
 
-        for item in items_data:
+            for item in items_data:
+                inv_item = SalesInvoiceItem(
+                    invoice=invoice,
+                    **item
+                )
+                try:
+                    inv_item.full_clean()
+                except DjangoValidationError as e:
+                    raise DRFValidationError(e.message_dict if hasattr(e, 'message_dict') else e.messages)
+                inv_item.save()
 
-            SalesInvoiceItem.objects.create(
-                invoice=invoice,
-                **item
-            )
+            return invoice
 
-        return invoice
     def update(self, instance, validated_data):
-
+        from django.db import transaction
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        from rest_framework.exceptions import ValidationError as DRFValidationError
         items_data = validated_data.pop(
             "items",
             None
         )
 
-        for attr, value in validated_data.items():
-            setattr(instance, attr, value)
+        with transaction.atomic():
+            for attr, value in validated_data.items():
+                setattr(instance, attr, value)
 
-        instance.save()
+            try:
+                instance.full_clean()
+            except DjangoValidationError as e:
+                raise DRFValidationError(e.message_dict if hasattr(e, 'message_dict') else e.messages)
+            instance.save()
 
-        if items_data is not None:
+            if items_data is not None:
+                instance.items.all().delete()
 
-            instance.items.all().delete()
+                for item in items_data:
+                    inv_item = SalesInvoiceItem(
+                        invoice=instance,
+                        **item
+                    )
+                    try:
+                        inv_item.full_clean()
+                    except DjangoValidationError as e:
+                        raise DRFValidationError(e.message_dict if hasattr(e, 'message_dict') else e.messages)
+                    inv_item.save()
 
-            for item in items_data:
-
-                SalesInvoiceItem.objects.create(
-                    invoice=instance,
-                    **item
-                )
-
-        return instance    
+            return instance    
 class PaymentSerializer(serializers.ModelSerializer):
 
     class Meta:

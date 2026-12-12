@@ -29,6 +29,7 @@ from packing.views import (
     InspectionViewSet,
     InspectionPrefillView,
     PacketViewSet,
+    ScrapLogViewSet,
 )
 
 # =====================================================
@@ -38,6 +39,7 @@ from packing.views import (
 from finished_stock.views import (
     FinishedStockPacketViewSet,
     FinishedStockMovementViewSet,
+    StockReworkOperationViewSet,
 )
 
 # =====================================================
@@ -139,6 +141,18 @@ router.register(
     basename="packet",
 )
 
+router.register(
+    r"scrap-logs",
+    ScrapLogViewSet,
+    basename="scrap-log",
+)
+
+router.register(
+    r"scraps",
+    ScrapLogViewSet,
+    basename="scrap",
+)
+
 # =====================================================
 # FINISHED STOCK
 # =====================================================
@@ -153,6 +167,12 @@ router.register(
     r"stock-movements",
     FinishedStockMovementViewSet,
     basename="stock-movement",
+)
+
+router.register(
+    r"stock-rework",
+    StockReworkOperationViewSet,
+    basename="stock-rework",
 )
 
 # =====================================================

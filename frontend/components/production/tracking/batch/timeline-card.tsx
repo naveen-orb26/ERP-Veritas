@@ -32,17 +32,14 @@ export default function TimelineCard({
       "
     >
 
-      <h2
-        className="
-          mb-6
-          text-xl
-          font-semibold
-        "
-      >
-
-        Production Timeline
-
-      </h2>
+      <div className="flex items-center justify-between mb-6">
+        <h2 className="text-xl font-semibold">Production Timeline</h2>
+        {batch.is_frozen && (
+          <span className="inline-flex items-center gap-1 rounded-md border border-cyan-500/30 bg-cyan-950/40 px-2.5 py-1 text-xs font-medium text-cyan-300">
+            ❄ Stage Progression Suspended
+          </span>
+        )}
+      </div>
 
       <div
         className="

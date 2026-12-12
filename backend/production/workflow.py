@@ -5,8 +5,28 @@ def update_job_card_status(job_card):
 
     total = job_card.batches.count()
 
-    completed = job_card.batches.filter(
-        status="PRODUCTION_COMPLETE"
+    prod_complete = job_card.batches.filter(
+        status__in=[
+            "PRODUCTION_COMPLETE",
+            "INSPECTION_COMPLETE",
+            "PACKING_COMPLETE",
+            "COMPLETED",
+        ]
+    ).count()
+
+    insp_complete = job_card.batches.filter(
+        status__in=[
+            "INSPECTION_COMPLETE",
+            "PACKING_COMPLETE",
+            "COMPLETED",
+        ]
+    ).count()
+
+    pack_complete = job_card.batches.filter(
+        status__in=[
+            "PACKING_COMPLETE",
+            "COMPLETED",
+        ]
     ).count()
 
     running = job_card.batches.filter(
@@ -24,18 +44,20 @@ def update_job_card_status(job_card):
 
         status = "READY"
 
-    elif completed == total:
+    elif pack_complete == total:
+
+        status = "COMPLETED"
+
+    elif insp_complete == total:
+
+        status = "INSPECTION_COMPLETE"
+
+    elif prod_complete == total:
 
         status = "PRODUCTION_COMPLETE"
 
-    elif running > 0:
+    elif running > 0 or prod_complete > 0:
 
-        status = "IN_PROGRESS"
-
-    elif completed > 0:
-
-        # Some batches finished, others not started.
-        # Production has already begun.
         status = "IN_PROGRESS"
 
     else:
@@ -56,7 +78,12 @@ def update_production_request_status(request):
     total = request.job_cards.count()
 
     completed = request.job_cards.filter(
-        status="PRODUCTION_COMPLETE"
+        status__in=[
+            "PRODUCTION_COMPLETE",
+            "INSPECTION_COMPLETE",
+            "PACKING_COMPLETE",
+            "COMPLETED",
+        ]
     ).count()
 
     if total == 0:
@@ -88,3 +115,6 @@ def update_production_workflow(batch):
     update_job_card_status(job_card)
 
     update_production_request_status(request)
+    if request and request.sales_order_line:
+        from sales.services import evaluate_sales_order_line_reconciliation
+        evaluate_sales_order_line_reconciliation(request.sales_order_line)

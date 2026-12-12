@@ -6,15 +6,9 @@ from production.workflow import (
 
 def update_batch_after_inspection(batch):
 
-    """
-    Called whenever an Inspection
-    is created or updated.
-    """
+    batch.status = "INSPECTION_COMPLETE"
 
-    # Future:
-    # batch.status = "INSPECTION_COMPLETE"
-
-    batch.save(update_fields=[])
+    batch.save(update_fields=["status"])
 
 
 def update_job_card_after_inspection(job_card):
@@ -24,7 +18,10 @@ def update_job_card_after_inspection(job_card):
 
 def update_production_request_after_inspection(request):
 
-    update_production_request_status(request)
+    if request:
+
+        update_production_request_status(request)
+
 
 
 def update_inspection_workflow(inspection):

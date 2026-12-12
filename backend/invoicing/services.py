@@ -4,13 +4,13 @@ from datetime import date
 from rest_framework.exceptions import ValidationError
 
 
-def validate_payment(invoice, payment_amount, payment_date=None):
+def validate_payment(invoice, payment_amount, payment_date=None, customer=None):
 
     # --------------------------------------------------
     # Rule 1 — Amount must be positive
     # --------------------------------------------------
 
-    if payment_amount <= 0:
+    if payment_amount is None or payment_amount <= 0:
 
         raise ValidationError(
             "Payment amount must be greater than zero."
@@ -27,33 +27,39 @@ def validate_payment(invoice, payment_amount, payment_date=None):
         )
 
     # --------------------------------------------------
-    # Rule 3 — Remaining balance check
+    # Rule 3 — Customer match check
     # --------------------------------------------------
 
-    remaining_balance = (
-        invoice.total_amount
-        - invoice.amount_paid
-    )
-
-    if payment_amount > remaining_balance:
+    if customer and invoice.customer_id != (customer.id if hasattr(customer, 'id') else customer):
 
         raise ValidationError(
-            f"Payment exceeds remaining balance "
-            f"({remaining_balance})."
+            "Payment customer does not match the invoice customer."
         )
 
     # --------------------------------------------------
     # Rule 4 — Fully paid protection
     # --------------------------------------------------
 
-    if remaining_balance == Decimal("0"):
+    remaining_balance = invoice.balance_due
+
+    if remaining_balance == Decimal("0.00") or invoice.status == "PAID":
 
         raise ValidationError(
             "Invoice is already fully paid."
         )
 
     # --------------------------------------------------
-    # Rule 5 — Future date protection
+    # Rule 5 — Remaining balance check
+    # --------------------------------------------------
+
+    if payment_amount > remaining_balance:
+
+        raise ValidationError(
+            f"Payment exceeds remaining balance ({remaining_balance})."
+        )
+
+    # --------------------------------------------------
+    # Rule 6 — Future date protection
     # --------------------------------------------------
 
     if payment_date:

@@ -384,9 +384,28 @@ class SalesOrderViewSet(
             serializer.data
         )
 
+from core.permissions import IsEmployee
+from rest_framework import status
+from django.core.exceptions import ValidationError as DjangoValidationError
+from rest_framework.exceptions import ValidationError as DRFValidationError
+from .services import (
+    evaluate_sales_order_line_reconciliation,
+    approve_order_surplus_service,
+    retain_order_surplus_as_stock_service,
+    approve_order_line_shortage_waiver_service,
+    create_shortage_recovery_job_card_service,
+    close_order_line_production_service,
+    reopen_order_line_production_service,
+)
+
+
 class SalesOrderLineViewSet(
     viewsets.ReadOnlyModelViewSet
 ):
+
+    permission_classes = [
+        IsEmployee
+    ]
 
     queryset = (
         SalesOrderLine.objects
@@ -394,6 +413,7 @@ class SalesOrderLineViewSet(
             "sales_order",
             "sales_order__customer",
             "product",
+            "approved_by",
         )
         .order_by("-id")
     )
@@ -401,6 +421,226 @@ class SalesOrderLineViewSet(
     serializer_class = (
         SalesOrderLineSerializer
     )
+
+    @action(detail=True, methods=["get"], url_path="reconciliation")
+    def reconciliation(self, request, pk=None):
+        line = self.get_object()
+        evaluate_sales_order_line_reconciliation(line)
+        line.refresh_from_db()
+
+        target_qty = line.agreed_fulfilment_quantity or line.quantity
+        available_actions = []
+        if line.surplus_pending_decision:
+            available_actions = ["APPROVE_EXCESS", "RETAIN_AS_STOCK"]
+        elif line.fulfilment_status == "SHORTAGE_PENDING_APPROVAL" or (not line.has_pending_production and line.commercial_shortage_quantity > 0):
+            available_actions = ["WAIVE_SHORTAGE", "CREATE_SHORTAGE_RECOVERY"]
+        elif line.has_pending_production and line.cumulative_accepted_quantity < target_qty:
+            available_actions = ["CLOSE_PRODUCTION"]
+
+        data = {
+            "order_line_id": line.id,
+            "order_id": line.sales_order.id,
+            "order_number": line.sales_order.order_number,
+            "customer_name": line.sales_order.customer.name,
+            "product_id": line.product.id,
+            "product_name": line.product.product_name,
+            "sr_number": line.sr_number,
+            "ordered_quantity": line.quantity,
+            "agreed_fulfilment_quantity": target_qty,
+            "unit_price": str(line.unit_price),
+            "agreed_excess_unit_price": str(line.agreed_excess_unit_price) if line.agreed_excess_unit_price is not None else None,
+            "cumulative_accepted_quantity": line.cumulative_accepted_quantity,
+            "cumulative_rejected_quantity": line.cumulative_rejected_quantity,
+            "active_planned_production_quantity": line.active_planned_production_quantity,
+            "has_pending_production": line.has_pending_production,
+            "commercial_surplus_quantity": line.commercial_surplus_quantity,
+            "unresolved_surplus_quantity": line.unresolved_surplus_quantity,
+            "commercial_shortage_quantity": line.commercial_shortage_quantity,
+            "outstanding_unproduced_quantity": line.outstanding_unproduced_quantity,
+            "surplus_pending_decision": line.surplus_pending_decision,
+            "order_packed_quantity": line.order_packed_quantity,
+            "stock_surplus_packed_quantity": line.stock_surplus_packed_quantity,
+            "dispatched_quantity": line.dispatched_quantity,
+            "remaining_to_pack": line.remaining_to_pack,
+            "fulfilment_status": line.fulfilment_status,
+            "customer_approval_ref": line.customer_approval_ref,
+            "customer_approval_notes": line.customer_approval_notes,
+            "approved_by": line.approved_by.email if line.approved_by else None,
+            "approved_at": line.approved_at,
+            "approval_reason": line.approval_reason,
+            "available_actions": available_actions,
+        }
+        return Response(data, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=["post"], url_path="resolve-surplus")
+    def resolve_surplus(self, request, pk=None):
+        line = self.get_object()
+        decision = request.data.get("decision")
+
+        if not decision:
+            return Response(
+                {"detail": "decision is required ('APPROVE_EXCESS' or 'RETAIN_AS_STOCK')."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            if decision == "APPROVE_EXCESS":
+                ref = request.data.get("customer_approval_ref")
+                notes = request.data.get("customer_approval_notes", "")
+                approved_qty = request.data.get("approved_excess_quantity")
+                agreed_price = request.data.get("agreed_excess_unit_price")
+                reason = request.data.get("approval_reason", request.data.get("reason", ""))
+
+                updated_line = approve_order_surplus_service(
+                    sales_order_line_id=line.id,
+                    customer_approval_ref=ref,
+                    user=request.user,
+                    customer_approval_notes=notes,
+                    approved_excess_quantity=int(approved_qty) if approved_qty is not None else None,
+                    agreed_excess_unit_price=agreed_price,
+                    approval_reason=reason,
+                )
+                return Response(
+                    {
+                        "detail": "Commercial excess approved and allocated to sales order.",
+                        "order_line": SalesOrderLineSerializer(updated_line).data,
+                    },
+                    status=status.HTTP_200_OK,
+                )
+
+            elif decision == "RETAIN_AS_STOCK":
+                reason = request.data.get("approval_reason", request.data.get("reason", ""))
+                ref = request.data.get("customer_approval_ref", "")
+                notes = request.data.get("customer_approval_notes", request.data.get("notes", ""))
+                upp = request.data.get("units_per_packet")
+
+                updated_line, packets_created = retain_order_surplus_as_stock_service(
+                    sales_order_line_id=line.id,
+                    user=request.user,
+                    approval_reason=reason,
+                    customer_approval_ref=ref,
+                    customer_approval_notes=notes,
+                    units_per_packet=int(upp) if upp is not None else None,
+                )
+                return Response(
+                    {
+                        "detail": f"Commercial surplus retained as finished stock ({len(packets_created)} packets created).",
+                        "packets_created_count": len(packets_created),
+                        "packet_ids": [p.id for p in packets_created],
+                        "order_line": SalesOrderLineSerializer(updated_line).data,
+                    },
+                    status=status.HTTP_200_OK,
+                )
+
+            else:
+                return Response(
+                    {"detail": f"Unsupported decision '{decision}'. Must be 'APPROVE_EXCESS' or 'RETAIN_AS_STOCK'."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+        except (DjangoValidationError, DRFValidationError) as e:
+            detail = e.messages if hasattr(e, "messages") else str(e)
+            return Response({"detail": detail}, status=status.HTTP_400_BAD_REQUEST)
+
+    @action(detail=True, methods=["post"], url_path="resolve-shortage")
+    def resolve_shortage(self, request, pk=None):
+        line = self.get_object()
+        decision = request.data.get("decision")
+
+        if not decision:
+            return Response(
+                {"detail": "decision is required ('WAIVE_SHORTAGE', 'CREATE_SHORTAGE_RECOVERY', or 'CLOSE_PRODUCTION')."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            if decision in ["WAIVE_SHORTAGE", "APPROVE_PARTIAL"]:
+                ref = request.data.get("customer_approval_ref", request.data.get("shortage_waiver_customer_ref", ""))
+                notes = request.data.get("notes", request.data.get("shortage_waiver_notes", request.data.get("reason", "")))
+                waived_qty = request.data.get("waived_quantity")
+
+                updated_line = approve_order_line_shortage_waiver_service(
+                    sales_order_line_id=line.id,
+                    user=request.user,
+                    waived_quantity=int(waived_qty) if waived_qty is not None else None,
+                    reason=notes,
+                    notes=notes,
+                    customer_approval_ref=ref,
+                )
+                return Response(
+                    {
+                        "detail": f"Commercial shortage waiver approved ({updated_line.waived_quantity} units waived).",
+                        "order_line": SalesOrderLineSerializer(updated_line).data,
+                    },
+                    status=status.HTTP_200_OK,
+                )
+
+            elif decision == "CREATE_SHORTAGE_RECOVERY":
+                planned_qty = request.data.get("planned_quantity")
+                parent_jc_id = request.data.get("parent_job_card_id")
+                remarks = request.data.get("remarks", "")
+
+                job_card = create_shortage_recovery_job_card_service(
+                    sales_order_line_id=line.id,
+                    user=request.user,
+                    planned_quantity=int(planned_qty) if planned_qty is not None else None,
+                    parent_job_card_id=parent_jc_id,
+                    remarks=remarks,
+                )
+                line.refresh_from_db()
+                return Response(
+                    {
+                        "detail": f"Shortage recovery Job Card {job_card.job_card_number} created successfully.",
+                        "job_card_id": job_card.id,
+                        "job_card_number": job_card.job_card_number,
+                        "planned_quantity": job_card.planned_quantity,
+                        "order_line": SalesOrderLineSerializer(line).data,
+                    },
+                    status=status.HTTP_201_CREATED,
+                )
+
+            elif decision == "CLOSE_PRODUCTION":
+                reason = request.data.get("reason", "")
+                updated_line = close_order_line_production_service(
+                    sales_order_line_id=line.id,
+                    user=request.user,
+                    reason=reason,
+                )
+                return Response(
+                    {
+                        "detail": "Production explicitly closed for this sales order line.",
+                        "order_line": SalesOrderLineSerializer(updated_line).data,
+                    },
+                    status=status.HTTP_200_OK,
+                )
+
+            elif decision == "REOPEN_PRODUCTION":
+                reason = request.data.get("reason", "")
+                updated_line = reopen_order_line_production_service(
+                    sales_order_line_id=line.id,
+                    user=request.user,
+                    reason=reason,
+                )
+                return Response(
+                    {
+                        "detail": "Production reopened successfully for this sales order line.",
+                        "order_line": SalesOrderLineSerializer(updated_line).data,
+                    },
+                    status=status.HTTP_200_OK,
+                )
+
+            else:
+                return Response(
+                    {
+                        "detail": f"Unsupported decision '{decision}'. "
+                        "Must be 'WAIVE_SHORTAGE', 'CREATE_SHORTAGE_RECOVERY', or 'CLOSE_PRODUCTION'."
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+        except (DjangoValidationError, DRFValidationError) as e:
+            detail = e.messages if hasattr(e, "messages") else str(e)
+            return Response({"detail": detail}, status=status.HTTP_400_BAD_REQUEST)
 
 from django.db.models import F
 

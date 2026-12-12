@@ -55,9 +55,10 @@ export default function InspectionDetail({
         />
 
         <InspectionResultsCard
-
-          inspection={inspection.inspection_summary}
-
+          inspection={{
+            ...inspection.inspection_summary,
+            id: inspection.id,
+          }}
         />
 
       </div>

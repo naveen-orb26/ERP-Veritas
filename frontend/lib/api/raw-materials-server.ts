@@ -1,0 +1,86 @@
+import { cookies }
+from "next/headers"
+
+const API_BASE_URL =
+  process.env
+    .NEXT_PUBLIC_API_BASE_URL
+
+
+// =====================================================
+// GET RAW MATERIALS
+// =====================================================
+
+export async function
+getRawMaterialsServer() {
+
+  const cookieStore =
+    await cookies()
+
+  const response =
+    await fetch(
+
+      `${API_BASE_URL}/api/raw-materials/`,
+
+      {
+
+        headers: {
+
+          Cookie:
+            cookieStore.toString(),
+        },
+
+        cache: "no-store",
+      }
+    )
+
+  if (!response.ok) {
+
+    throw new Error(
+
+      "Failed to fetch raw materials"
+    )
+  }
+
+  return response.json()
+}
+
+
+// =====================================================
+// GET SINGLE RAW MATERIAL
+// =====================================================
+
+export async function
+getRawMaterial(
+  id: string
+) {
+
+  const cookieStore =
+    await cookies()
+
+  const response =
+    await fetch(
+
+      `${API_BASE_URL}/api/raw-materials/${id}/`,
+
+      {
+
+        headers: {
+
+          Cookie:
+            cookieStore.toString(),
+        },
+
+        cache: "no-store",
+      }
+    )
+
+  if (!response.ok) {
+
+    throw new Error(
+
+      "Failed to fetch raw material"
+    )
+  }
+
+  return response.json()
+}

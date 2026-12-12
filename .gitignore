@@ -14,8 +14,16 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
-lib64/
+# Python packaging dirs, anchored to repo root so frontend/lib/ (API clients) is tracked
+/lib/
+/lib64/
+
+# Stray Next.js build output at repo root (frontend has its own .gitignore)
+/.next/
+
+# Local database backups (contain operational data)
+backend/backups/
+
 parts/
 sdist/
 var/

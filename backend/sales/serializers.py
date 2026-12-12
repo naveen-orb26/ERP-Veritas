@@ -147,6 +147,15 @@ class SalesOrderLineSerializer(
     )
 
     pending_production_quantity = serializers.SerializerMethodField()
+    cumulative_accepted_quantity = serializers.IntegerField(read_only=True)
+    cumulative_rejected_quantity = serializers.IntegerField(read_only=True)
+    commercial_surplus_quantity = serializers.IntegerField(read_only=True)
+    unresolved_surplus_quantity = serializers.IntegerField(read_only=True)
+    commercial_shortage_quantity = serializers.IntegerField(read_only=True)
+    has_pending_production = serializers.BooleanField(read_only=True)
+    surplus_pending_decision = serializers.BooleanField(read_only=True)
+    order_packed_quantity = serializers.IntegerField(read_only=True)
+    stock_surplus_packed_quantity = serializers.IntegerField(read_only=True)
 
     class Meta:
 
@@ -169,12 +178,46 @@ class SalesOrderLineSerializer(
             "customer_name",
 
             "quantity",
+
+            "agreed_fulfilment_quantity",
+
+            "agreed_excess_unit_price",
+
+            "fulfilment_status",
+
+            "customer_approval_ref",
+
+            "customer_approval_notes",
+
+            "approved_by",
+
+            "approved_at",
+
+            "approval_reason",
             
             "pending_quantity",
           
             "fulfilled_quantity",
 
             "pending_production_quantity",
+
+            "cumulative_accepted_quantity",
+
+            "cumulative_rejected_quantity",
+
+            "commercial_surplus_quantity",
+
+            "unresolved_surplus_quantity",
+
+            "commercial_shortage_quantity",
+
+            "has_pending_production",
+
+            "surplus_pending_decision",
+
+            "order_packed_quantity",
+
+            "stock_surplus_packed_quantity",
 
             "unit_price",
 
@@ -189,6 +232,26 @@ class SalesOrderLineSerializer(
             "igst_amount",
 
             "remarks",
+
+            "is_shortage_waived",
+
+            "waived_quantity",
+
+            "shortage_waiver_customer_ref",
+
+            "shortage_waiver_date",
+
+            "shortage_waiver_notes",
+
+            "is_production_closed",
+
+            "production_closed_by",
+
+            "production_closed_at",
+
+            "production_closed_reason",
+
+            "closed_batches_summary",
         ]
 
         read_only_fields = [
@@ -208,6 +271,24 @@ class SalesOrderLineSerializer(
             "sgst_amount",
 
             "igst_amount",
+
+            "cumulative_accepted_quantity",
+
+            "cumulative_rejected_quantity",
+
+            "commercial_surplus_quantity",
+
+            "unresolved_surplus_quantity",
+
+            "commercial_shortage_quantity",
+
+            "has_pending_production",
+
+            "surplus_pending_decision",
+
+            "order_packed_quantity",
+
+            "stock_surplus_packed_quantity",
         ]
 
 
@@ -753,6 +834,18 @@ class DispatchPreviewLineSerializer(
         read_only=True
     )
 
+    cumulative_packed_quantity = serializers.IntegerField(
+        read_only=True
+    )
+
+    available_packed_quantity = serializers.IntegerField(
+        read_only=True
+    )
+
+    remaining_to_pack = serializers.IntegerField(
+        read_only=True
+    )
+
     base_unit = serializers.CharField(
         source="product.base_unit",
         read_only=True
@@ -781,6 +874,12 @@ class DispatchPreviewLineSerializer(
             "ordered_quantity",
 
             "packed_quantity",
+
+            "cumulative_packed_quantity",
+
+            "available_packed_quantity",
+
+            "remaining_to_pack",
 
             "base_unit",
 
@@ -842,6 +941,12 @@ class SalesOrderOverviewLineSerializer(
 
     packed_quantity = serializers.SerializerMethodField()
 
+    cumulative_packed_quantity = serializers.SerializerMethodField()
+
+    available_packed_quantity = serializers.SerializerMethodField()
+
+    remaining_to_pack = serializers.SerializerMethodField()
+
     dispatched_quantity = serializers.SerializerMethodField()
 
     remaining_to_dispatch = serializers.SerializerMethodField()
@@ -887,6 +992,12 @@ class SalesOrderOverviewLineSerializer(
             "inspected_quantity",
 
             "packed_quantity",
+
+            "cumulative_packed_quantity",
+
+            "available_packed_quantity",
+
+            "remaining_to_pack",
 
             "dispatched_quantity",
 
@@ -1056,6 +1167,15 @@ class SalesOrderOverviewLineSerializer(
                 flat=True
             )
         )
+
+    def get_cumulative_packed_quantity(self, obj):
+        return obj.cumulative_packed_quantity
+
+    def get_available_packed_quantity(self, obj):
+        return obj.available_packed_quantity
+
+    def get_remaining_to_pack(self, obj):
+        return obj.remaining_to_pack
 
     def get_dispatched_quantity(
         self,

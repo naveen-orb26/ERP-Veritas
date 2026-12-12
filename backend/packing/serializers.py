@@ -2,7 +2,9 @@ from rest_framework import serializers
 from .services import ( complete_inspection_workflow,)
 from .models import (
     Inspection,
+    InspectionRejectionResolution,
     Packet,
+    ScrapLog,
 )
 
 
@@ -211,18 +213,30 @@ class InspectionCreateSerializer(
             or 0
         )
 
+        if accepted < 0:
+            raise serializers.ValidationError("Accepted quantity cannot be negative.")
+
+        if rejected < 0:
+            raise serializers.ValidationError("Rejected quantity cannot be negative.")
+
         total = accepted + rejected
 
-        if total != batch.planned_quantity:
+        is_rework = getattr(getattr(batch, "production", None), "is_rework", False)
 
-            raise serializers.ValidationError(
-
-                f"Accepted ({accepted}) + "
-                f"Rejected ({rejected}) "
-                f"must equal Batch Quantity "
-                f"({batch.planned_quantity})."
-
-            )
+        if is_rework:
+            if batch.actual_quantity is None:
+                raise serializers.ValidationError(
+                    "Process-loss accounting must be completed before inspection is permitted for rework batch (actual_quantity is not set)."
+                )
+            if batch.actual_quantity < 0 or batch.actual_quantity > batch.planned_quantity:
+                raise serializers.ValidationError(
+                    f"Invalid actual quantity ({batch.actual_quantity}). Must be between 0 and planned quantity ({batch.planned_quantity})."
+                )
+            if total != batch.actual_quantity:
+                raise serializers.ValidationError(
+                    f"Accepted ({accepted}) + Rejected ({rejected}) "
+                    f"must equal Batch Actual Quantity ({batch.actual_quantity})."
+                )
 
         return data
 
@@ -235,9 +249,12 @@ class InspectionCreateSerializer(
         validated_data,
     ):
 
-        validated_data["inspected_by"] = (
-            self.context["request"].user
-        )
+        request = self.context.get("request")
+
+        if request and hasattr(request, "user") and request.user.is_authenticated:
+            validated_data["inspected_by"] = request.user
+        else:
+            validated_data["inspected_by"] = None
 
         validated_data["status"] = "COMPLETED"
 
@@ -303,6 +320,7 @@ class InspectionListSerializer(serializers.ModelSerializer):
             "customer_name",
             "accepted_quantity",
             "rejected_quantity",
+            "rejected_resolution",
             "yet_to_inspect",
             "status",
         ]
@@ -404,6 +422,8 @@ class InspectionDetailSerializer(
 
         product = obj.product
 
+        request = self.context.get("request")
+
         return {
 
             "id": product.id,
@@ -425,9 +445,9 @@ class InspectionDetailSerializer(
             ),
 
             "image": (
-                product.image.url
-                if product.image
-                else None
+                request.build_absolute_uri(product.image.url)
+                if product.image and request
+                else (product.image.url if product.image else None)
             ),
 
         }
@@ -451,6 +471,32 @@ class InspectionDetailSerializer(
             "rejected_quantity": (
                 obj.rejected_quantity
             ),
+
+            "rejected_resolution": obj.rejected_resolution,
+
+            "rejected_resolution_display": obj.get_rejected_resolution_display(),
+
+            "rejected_resolution_date": obj.rejected_resolution_date,
+
+            "rejected_resolution_notes": obj.rejected_resolution_notes,
+
+            "resolved_rejected_quantity": obj.resolved_rejected_quantity,
+
+            "remaining_rejected_quantity": obj.remaining_rejected_quantity,
+
+            "shortage_quantity": obj.shortage_quantity,
+
+            "has_rejection_pending_decision": obj.remaining_rejected_quantity > 0,
+
+            "rejection_resolutions": InspectionRejectionResolutionSerializer(
+                obj.rejection_resolutions.all(),
+                many=True
+            ).data,
+
+            "scrap_logs": ScrapLogSerializer(
+                obj.scrap_logs.all(),
+                many=True
+            ).data,
 
             "total_inspected": (
                 obj.total_inspected
@@ -479,6 +525,10 @@ class InspectionDetailSerializer(
         return {
 
             "total_packets": packets.count(),
+
+            "accepted_packed_quantity": (
+                obj.accepted_packed_quantity
+            ),
 
             "packed_quantity": (
                 obj.packed_quantity
@@ -518,6 +568,8 @@ class InspectionDetailSerializer(
 
         return {
 
+            "batch_id": obj.batch.id,
+
             "status": obj.status,
 
             "status_display": obj.get_status_display(),
@@ -529,6 +581,14 @@ class InspectionDetailSerializer(
             "remaining_to_pack": (
                 obj.remaining_to_pack
             ),
+
+            "has_shortage": obj.shortage_quantity > 0,
+
+            "shortage_quantity": obj.shortage_quantity,
+
+            "can_resolve_rejection": (obj.rejected_quantity or 0) > 0 and obj.rejected_resolution == "PENDING_DECISION",
+
+            "rejected_resolution": obj.rejected_resolution,
 
             "next_action": (
 
@@ -564,6 +624,16 @@ class InspectionDetailSerializer(
 
             "updated_at": obj.updated_at,
 
+            "created_by": (
+
+                str(obj.inspected_by)
+
+                if obj.inspected_by
+
+                else None
+
+            ),
+
             "inspected_by": (
 
                 str(obj.inspected_by)
@@ -596,6 +666,10 @@ class InspectionPrefillSerializer(serializers.Serializer):
     production = serializers.SerializerMethodField()
 
     inspection = serializers.SerializerMethodField()
+
+    remaining_for_inspection = serializers.IntegerField(
+        read_only=True,
+    )
 
     def get_batch(self, obj):
 
@@ -768,6 +842,11 @@ class PacketSerializer(
         serializers.SerializerMethodField()
     )
 
+    quality_grade_display = serializers.CharField(
+        source="get_quality_grade_display",
+        read_only=True
+    )
+
     label_data = serializers.ReadOnlyField()
 
     class Meta:
@@ -871,3 +950,108 @@ class PacketSerializer(
             obj.inspection
             .remaining_to_pack
         )
+
+
+class ScrapLogSerializer(serializers.ModelSerializer):
+    product_name = serializers.CharField(source="product.product_name", read_only=True)
+    sr_number = serializers.CharField(source="product.sr_number", read_only=True)
+    batch_number = serializers.CharField(source="batch.batch_number", read_only=True)
+    job_card_number = serializers.CharField(source="job_card.job_card_number", read_only=True)
+    logged_by_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ScrapLog
+        fields = [
+            "id",
+            "scrap_number",
+            "scrap_date",
+            "inspection",
+            "batch",
+            "batch_number",
+            "batch_number_snapshot",
+            "job_card",
+            "job_card_number",
+            "job_card_number_snapshot",
+            "production_request",
+            "product",
+            "product_name",
+            "sr_number",
+            "product_code_snapshot",
+            "quantity",
+            "unit_of_measurement",
+            "weight_kg",
+            "reason",
+            "remarks",
+            "logged_by",
+            "logged_by_name",
+            "created_at",
+        ]
+
+    def get_logged_by_name(self, obj):
+        if not obj.logged_by:
+            return None
+        return getattr(obj.logged_by, "email", str(obj.logged_by))
+
+
+class InspectionRejectionResolutionSerializer(serializers.ModelSerializer):
+    action_display = serializers.CharField(source="get_action_display", read_only=True)
+    resolved_by_name = serializers.SerializerMethodField()
+    packet_number = serializers.CharField(source="packet.packet_number", read_only=True)
+    scrap_number = serializers.CharField(source="scrap_log.scrap_number", read_only=True)
+    weight_kg = serializers.DecimalField(source="scrap_log.weight_kg", max_digits=10, decimal_places=3, read_only=True)
+
+    class Meta:
+        model = InspectionRejectionResolution
+        fields = [
+            "id",
+            "inspection",
+            "action",
+            "action_display",
+            "quantity",
+            "packet",
+            "packet_number",
+            "scrap_log",
+            "scrap_number",
+            "weight_kg",
+            "reason",
+            "remarks",
+            "resolved_by",
+            "resolved_by_name",
+            "created_at",
+        ]
+        read_only_fields = fields
+
+    def get_resolved_by_name(self, obj):
+        if not obj.resolved_by:
+            return None
+        return getattr(obj.resolved_by, "email", str(obj.resolved_by))
+
+
+class PackReservedStockRequestSerializer(serializers.Serializer):
+    sales_order_line_id = serializers.IntegerField(
+        min_value=1,
+        required=False,
+        allow_null=True,
+        error_messages={
+            "invalid": "sales_order_line_id must be a valid integer.",
+            "min_value": "sales_order_line_id must be greater than zero.",
+        }
+    )
+    quantity = serializers.IntegerField(
+        min_value=1,
+        required=False,
+        allow_null=True,
+        error_messages={
+            "invalid": "quantity must be a valid integer.",
+            "min_value": "quantity must be greater than zero.",
+        }
+    )
+    reason = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        max_length=255,
+        default="",
+        error_messages={
+            "invalid": "reason must be a valid string.",
+        }
+    )

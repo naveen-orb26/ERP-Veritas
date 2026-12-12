@@ -95,7 +95,7 @@ PacketGenerationForm({
       })
 
       router.push(
-        "/production/packets"
+        "/packing/packets"
       )
 
     } catch (

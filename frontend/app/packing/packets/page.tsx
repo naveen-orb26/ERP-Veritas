@@ -101,15 +101,20 @@ PacketsPage() {
                     <Link
 
                       href={
-                        `/production/packets/${packet.id}`
+                        `/packing/packets/${packet.id}`
                       }
 
                       className="
-                        text-blue-400
+                        text-blue-400 hover:underline
                       "
                     >
                       {packet.packet_number}
                     </Link>
+                    {(packet.originating_sales_order_line || packet.parent_packet) && (
+                      <span className="ml-2 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-purple-500/10 text-purple-400 border border-purple-500/20">
+                        Stock Origin
+                      </span>
+                    )}
 
                   </td>
 

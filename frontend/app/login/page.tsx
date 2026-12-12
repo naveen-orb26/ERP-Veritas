@@ -38,27 +38,25 @@ export default function LoginPage() {
     e.preventDefault()
 
     setLoading(true)
-
     setError("")
 
     try {
-
+      console.log("[LOGIN] Attempting login with:", email)
       await loginUser(
         email,
         password,
       )
 
-      window.location.href = "/"
-
+      const searchParams = new URLSearchParams(window.location.search)
+      const redirectUrl = searchParams.get("redirect") || "/"
+      window.location.href = redirectUrl
     } catch (err: any) {
-
+      console.error("[LOGIN] Login error details:", err)
       setError(
         err.message ||
         "Login failed."
       )
-
     } finally {
-
       setLoading(false)
     }
   }
@@ -242,7 +240,7 @@ export default function LoginPage() {
                 text-zinc-300
               "
             >
-              Email
+              Email or Username
             </label>
 
             <div
@@ -270,8 +268,8 @@ export default function LoginPage() {
               />
 
               <input
-                type="email"
-                placeholder="you@company.com"
+                type="text"
+                placeholder="admin@example.com or admin"
                 value={email}
                 onChange={(e) =>
                   setEmail(e.target.value)

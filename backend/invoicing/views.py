@@ -82,9 +82,12 @@ class PaymentViewSet(viewsets.ModelViewSet):
 
         with transaction.atomic():
 
-            invoice = serializer.validated_data.get(
+            invoice_ref = serializer.validated_data.get(
                 "sales_invoice"
             )
+
+            # Concurrency protection: row-level lock where supported
+            invoice = SalesInvoice.objects.select_for_update().get(pk=invoice_ref.pk)
 
             amount = serializer.validated_data.get(
                 "amount_paid"
@@ -92,6 +95,10 @@ class PaymentViewSet(viewsets.ModelViewSet):
 
             payment_date = serializer.validated_data.get(
                 "payment_date"
+            )
+
+            customer = serializer.validated_data.get(
+                "customer"
             )
 
             # -----------------------------
@@ -102,9 +109,10 @@ class PaymentViewSet(viewsets.ModelViewSet):
                 invoice=invoice,
                 payment_amount=amount,
                 payment_date=payment_date,
+                customer=customer,
             )
 
-            payment = serializer.save()
+            payment = serializer.save(sales_invoice=invoice)
 
             invoice.update_payment_status()
 
@@ -133,7 +141,7 @@ class PaymentViewSet(viewsets.ModelViewSet):
 
             payment = self.get_object()
 
-            invoice = payment.sales_invoice
+            invoice = SalesInvoice.objects.select_for_update().get(pk=payment.sales_invoice_id)
 
             new_amount = serializer.validated_data.get(
                 "amount_paid",
@@ -145,11 +153,17 @@ class PaymentViewSet(viewsets.ModelViewSet):
                 payment.payment_date
             )
 
-            validate_payment(
-                invoice=invoice,
-                payment_amount=new_amount,
-                payment_date=payment_date,
+            customer = serializer.validated_data.get(
+                "customer",
+                payment.customer
             )
+
+            # Temporary balance adjustment for updating existing payment
+            net_additional = new_amount - payment.amount_paid
+            if net_additional > invoice.balance_due:
+                raise ValidationError(
+                    f"Updated payment exceeds remaining invoice balance ({invoice.balance_due})."
+                )
 
             payment = serializer.save()
 

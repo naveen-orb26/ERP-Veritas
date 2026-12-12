@@ -51,3 +51,63 @@ class DispatchViewSet(
     serializer_class = (
         DispatchSerializer
     )
+
+    from rest_framework.decorators import action
+    from rest_framework.response import Response
+    from rest_framework import status as http_status
+
+    @action(detail=True, methods=["post"], url_path="generate-invoice")
+    def generate_invoice(self, request, pk=None):
+        from .services import generate_invoice_for_dispatch_service
+        from invoicing.serializers import SalesInvoiceSerializer
+        from django.core.exceptions import ValidationError
+
+        dispatch = self.get_object()
+        remarks = request.data.get("remarks", "")
+        try:
+            invoice = generate_invoice_for_dispatch_service(dispatch.id, remarks=remarks)
+            return Response(SalesInvoiceSerializer(invoice).data, status=http_status.HTTP_201_CREATED)
+        except ValidationError as e:
+            return Response({"detail": str(e.message if hasattr(e, 'message') else e)}, status=http_status.HTTP_400_BAD_REQUEST)
+        except Exception as e:
+            return Response({"detail": str(e)}, status=http_status.HTTP_400_BAD_REQUEST)
+
+    @action(detail=True, methods=["post"], url_path="dispatch")
+    def mark_dispatched(self, request, pk=None):
+        from django.core.exceptions import ValidationError
+        dispatch = self.get_object()
+        if dispatch.status != "PREPARED":
+            return Response(
+                {"detail": f"Dispatch is already in '{dispatch.status}' status."},
+                status=http_status.HTTP_400_BAD_REQUEST
+            )
+        try:
+            dispatch.status = "DISPATCHED"
+            dispatch.save()
+            return Response(DispatchSerializer(dispatch).data, status=http_status.HTTP_200_OK)
+        except ValidationError as e:
+            return Response({"detail": str(e.message if hasattr(e, 'message') else e)}, status=http_status.HTTP_400_BAD_REQUEST)
+        except Exception as e:
+            return Response({"detail": str(e)}, status=http_status.HTTP_400_BAD_REQUEST)
+
+    @action(detail=True, methods=["post"], url_path="confirm-delivery")
+    def confirm_delivery(self, request, pk=None):
+        from .services import confirm_delivery_service
+        from django.core.exceptions import ValidationError
+
+        dispatch = self.get_object()
+        delivered_date = request.data.get("delivered_date")
+        delivery_proof_ref = request.data.get("delivery_proof_ref", "")
+        notes = request.data.get("notes", "")
+        try:
+            dispatch = confirm_delivery_service(
+                dispatch.id,
+                delivered_date=delivered_date,
+                delivery_proof_ref=delivery_proof_ref,
+                notes=notes
+            )
+            return Response(DispatchSerializer(dispatch).data, status=http_status.HTTP_200_OK)
+        except ValidationError as e:
+            return Response({"detail": str(e.message if hasattr(e, 'message') else e)}, status=http_status.HTTP_400_BAD_REQUEST)
+        except Exception as e:
+            return Response({"detail": str(e)}, status=http_status.HTTP_400_BAD_REQUEST)

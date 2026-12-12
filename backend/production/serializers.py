@@ -279,7 +279,12 @@ class ProductionRequestSerializer(
     def get_completed_job_cards(self, obj):
 
         return obj.job_cards.filter(
-            status="PRODUCTION_COMPLETE"
+            status__in=[
+                "PRODUCTION_COMPLETE",
+                "INSPECTION_COMPLETE",
+                "PACKING_COMPLETE",
+                "COMPLETED",
+            ]
         ).count()
 
 
@@ -534,6 +539,10 @@ class ProductionBatchSerializer(
             "shift",
             "start_time",
             "end_time",
+            "is_frozen",
+            "frozen_at",
+            "frozen_by",
+            "frozen_reason",
             "created_at",
            
 
@@ -816,9 +825,18 @@ class ProductionBatchSerializer(
 
         inspection = obj.inspections.first()
 
-        if obj.status != "PRODUCTION_COMPLETE":
+        if obj.status not in [
+            "PRODUCTION_COMPLETE",
+            "INSPECTION_COMPLETE",
+            "PACKING_COMPLETE",
+            "COMPLETED",
+        ]:
 
             return {
+
+                "status": obj.status,
+
+                "status_display": obj.get_status_display(),
 
                 "next_action": None,
 
@@ -859,14 +877,6 @@ class ProductionBatchSerializer(
             "status": "PACKING_COMPLETE",
 
             "status_display": "Packing Complete",
-
-            "next_action": "VIEW_PACKETS",
-
-            "next_action_display": "View Packets",
-
-        }
-
-        return {
 
             "next_action": "VIEW_PACKETS",
 
@@ -994,6 +1004,10 @@ class ProductionSerializer(serializers.ModelSerializer):
 
             "planned_quantity",
 
+            "is_shortage_recovery",
+
+            "parent_job_card",
+
             "production_date",
 
             "remarks",
@@ -1029,33 +1043,48 @@ class ProductionSerializer(serializers.ModelSerializer):
 
         planned_quantity = data["planned_quantity"]
 
-        allocated = sum(
+        is_recovery = data.get("is_shortage_recovery", False)
 
-            production_request.job_cards.values_list(
-
-                "planned_quantity",
-
-                flat=True,
-
+        if is_recovery:
+            line = getattr(production_request, "sales_order_line", None)
+            if not line:
+                raise serializers.ValidationError(
+                    "Shortage recovery Job Card must be linked to a Sales Order Line."
+                )
+            if line.has_valid_shortage_waiver:
+                raise serializers.ValidationError(
+                    "Cannot create shortage recovery Job Card for an order line with an approved shortage waiver."
+                )
+            if line.has_pending_production:
+                raise serializers.ValidationError(
+                    "Cannot schedule shortage recovery while active production batches remain in progress."
+                )
+            remaining = line.outstanding_unproduced_quantity
+            if remaining <= 0:
+                raise serializers.ValidationError(
+                    f"No outstanding unproduced shortage remains for this order line (outstanding: {remaining})."
+                )
+            if planned_quantity > remaining:
+                raise serializers.ValidationError(
+                    f"Shortage recovery quantity ({planned_quantity}) cannot exceed outstanding shortage ({remaining})."
+                )
+        else:
+            allocated = sum(
+                production_request.job_cards.filter(is_shortage_recovery=False).values_list(
+                    "planned_quantity",
+                    flat=True,
+                )
             )
 
-        )
-
-        remaining = max(
-
-            production_request.requested_quantity - allocated,
-
-            0,
-
-        )
-
-        if planned_quantity > remaining:
-
-            raise serializers.ValidationError(
-
-                f"Only {remaining} quantity remains available."
-
+            remaining = max(
+                production_request.requested_quantity - allocated,
+                0,
             )
+
+            if planned_quantity > remaining:
+                raise serializers.ValidationError(
+                    f"Only {remaining} quantity remains available."
+                )
 
         return data
 
@@ -1071,7 +1100,13 @@ class ProductionSerializer(serializers.ModelSerializer):
 
         )
 
-        return super().create(validated_data)
+        instance = super().create(validated_data)
+        instance.generate_materials()
+        line = getattr(production_request, "sales_order_line", None)
+        if line:
+            from sales.services import evaluate_sales_order_line_reconciliation
+            evaluate_sales_order_line_reconciliation(line)
+        return instance
         
 # =====================================================
 # PRODUCTION / JOB CARD DETAIL
@@ -1252,32 +1287,117 @@ class ProductionDetailSerializer(serializers.Serializer):
 
     def get_progress_summary(self, obj):
 
+        total_batches = obj.batches.count()
+
+        # Production Level POV (Manufacturing end):
+        prod_completed = obj.batches.filter(
+            status__in=[
+                "PRODUCTION_COMPLETE",
+                "INSPECTION_COMPLETE",
+                "PACKING_COMPLETE",
+                "COMPLETED",
+            ]
+        ).count()
+
+        prod_remaining = total_batches - prod_completed
+
+        prod_pct = (
+            round((prod_completed / total_batches) * 100, 2)
+            if total_batches > 0
+            else 0
+        )
+
+        # Post-Production Phase:
+        # Sub-stage 1: Inspection
+        insp_completed = obj.batches.filter(
+            status__in=[
+                "INSPECTION_COMPLETE",
+                "PACKING_COMPLETE",
+                "COMPLETED",
+            ]
+        ).count()
+
+        insp_remaining = total_batches - insp_completed
+
+        insp_pct = (
+            round((insp_completed / total_batches) * 100, 2)
+            if total_batches > 0
+            else 0
+        )
+
+        # Sub-stage 2: Packing
+        pack_completed = obj.batches.filter(
+            status__in=[
+                "PACKING_COMPLETE",
+                "COMPLETED",
+            ]
+        ).count()
+
+        pack_remaining = total_batches - pack_completed
+
+        pack_pct = (
+            round((pack_completed / total_batches) * 100, 2)
+            if total_batches > 0
+            else 0
+        )
+
+        # Overall completion:
+        if total_batches == 0:
+            overall_status = "READY"
+            overall_stage_display = "Ready"
+            overall_pct = 0
+        elif pack_completed == total_batches:
+            overall_status = "COMPLETED"
+            overall_stage_display = "Fully Completed"
+            overall_pct = 100
+        elif insp_completed == total_batches:
+            overall_status = "INSPECTION_COMPLETE"
+            overall_stage_display = "Inspection Complete"
+            overall_pct = 67
+        elif prod_completed == total_batches:
+            overall_status = "PRODUCTION_COMPLETE"
+            overall_stage_display = "Production Complete"
+            overall_pct = 33
+        else:
+            overall_status = "IN_PROGRESS"
+            overall_stage_display = "In Production"
+            overall_pct = round((prod_pct / 3), 2)
+
         return {
+            # Backward-compatible production summary fields
+            "total_batches": total_batches,
+            "completed_batches": prod_completed,
+            "remaining_batches": prod_remaining,
+            "completion_percentage": prod_pct,
 
-            "total_batches": obj.batches.count(),
-
-            "completed_batches": obj.batches.filter(
-                status="INSPECTION_COMPLETE"
-            ).count(),
-
-            "remaining_batches": obj.batches.exclude(
-                status="INSPECTION_COMPLETE"
-            ).count(),
-
-            "completion_percentage": (
-                round(
-                    (
-                        obj.batches.filter(
-                            status="INSPECTION_COMPLETE"
-                        ).count()
-                        /
-                        obj.batches.count()
-                    ) * 100,
-                    2,
-                )
-                if obj.batches.exists()
-                else 0
-            ),
+            # Two sub-stages of completion
+            "production": {
+                "total_batches": total_batches,
+                "completed_batches": prod_completed,
+                "remaining_batches": prod_remaining,
+                "completion_percentage": prod_pct,
+                "is_complete": prod_completed == total_batches and total_batches > 0,
+            },
+            "inspection": {
+                "total_batches": total_batches,
+                "completed_batches": insp_completed,
+                "remaining_batches": insp_remaining,
+                "completion_percentage": insp_pct,
+                "is_complete": insp_completed == total_batches and total_batches > 0,
+            },
+            "packing": {
+                "total_batches": total_batches,
+                "completed_batches": pack_completed,
+                "remaining_batches": pack_remaining,
+                "completion_percentage": pack_pct,
+                "is_complete": pack_completed == total_batches and total_batches > 0,
+            },
+            "overall": {
+                "status": overall_status,
+                "status_display": overall_stage_display,
+                "completion_percentage": overall_pct,
+                "is_fully_completed": pack_completed == total_batches and total_batches > 0,
+            },
         }
 
     # =================================================
@@ -1296,7 +1416,19 @@ class ProductionDetailSerializer(serializers.Serializer):
 
             next_action = "PROCEED_TO_INSPECTION"
 
-            next_action_display = "Proceed to Inspection"
+            next_action_display = "Production Complete - Proceed to Inspection"
+
+        elif obj.status == "INSPECTION_COMPLETE":
+
+            next_action = "PROCEED_TO_PACKING"
+
+            next_action_display = "Inspection Complete - Proceed to Packing"
+
+        elif obj.status in ["PACKING_COMPLETE", "COMPLETED"]:
+
+            next_action = "WORKFLOW_COMPLETED"
+
+            next_action_display = "Workflow Completed"
 
         else:
 
