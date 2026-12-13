@@ -1,5 +1,6 @@
+import type { BatchDetail } from "@/lib/api/production-types"
 type Props = {
-  batch:any
+  batch: BatchDetail
 }
 
 const statusColors:Record<string,string>={
@@ -50,7 +51,7 @@ export default function TimelineCard({
         {
 
           batch.stages.map(
-            (stage:any)=>{
+            (stage) =>{
 
               return(
 

@@ -1,6 +1,7 @@
+import type { BatchDetail, DisplayValue } from "@/lib/api/production-types"
 type Props = {
 
-  batch: any
+  batch: BatchDetail
 
 }
 
@@ -14,7 +15,7 @@ function Row({
 
   label: string
 
-  value: any
+  value: DisplayValue
 
 }) {
 

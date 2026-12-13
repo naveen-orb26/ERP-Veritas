@@ -1,3 +1,4 @@
+import type { WarehouseSerializer } from "./generated-types"
 import { authenticatedFetch } from "@/lib/api/server-client"
 import "server-only"
 
@@ -15,7 +16,7 @@ const API_BASE_URL =
 // =====================================================
 
 export async function
-getWarehousesServer() {
+getWarehousesServer(): Promise<WarehouseSerializer[]> {
 
   const cookieStore =
     await cookies()

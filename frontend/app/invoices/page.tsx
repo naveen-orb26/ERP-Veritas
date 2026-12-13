@@ -2,7 +2,7 @@ import Link from "next/link"
 
 import { InvoiceRowActions } from "@/components/invoices/invoice-row-actions"
 import { AppShell } from "@/components/layout/app-shell"
-import { getCustomers, type Customer } from "@/lib/api/customers"
+import { getCustomers } from "@/lib/api/customers"
 import type { InvoiceFilters, SalesInvoice } from "@/lib/api/invoicing-client"
 import { getInvoiceSummaryServer, getInvoicesServer } from "@/lib/api/invoicing-server"
 import { requireRole } from "@/lib/auth/require-auth"
@@ -66,7 +66,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
     getInvoiceSummaryServer({ customer }),
     getCustomers().catch(() => []),
   ])
-  const customers: Customer[] = Array.isArray(customerData) ? customerData : customerData?.results ?? []
+  const customers = customerData
 
   const href = (next: { view?: string; customer?: number }) => {
     const query = new URLSearchParams()

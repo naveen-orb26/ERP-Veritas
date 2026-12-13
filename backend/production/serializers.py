@@ -1489,6 +1489,11 @@ class ProductionListSerializer(serializers.ModelSerializer):
 
     order_number = serializers.SerializerMethodField()
 
+    # Batch allocation (same properties as the job card detail).
+    allocated_to_batches = serializers.IntegerField(read_only=True)
+
+    remaining_to_batch = serializers.IntegerField(read_only=True)
+
     customer_name = serializers.SerializerMethodField()
 
     sr_number = serializers.SerializerMethodField()
@@ -1550,6 +1555,10 @@ class ProductionListSerializer(serializers.ModelSerializer):
             "remaining_quantity",
 
             "completion_percentage",
+
+            "allocated_to_batches",
+
+            "remaining_to_batch",
 
             "production_date",
 

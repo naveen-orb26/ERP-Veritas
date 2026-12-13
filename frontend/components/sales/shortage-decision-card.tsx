@@ -1,5 +1,7 @@
 "use client"
 
+import { errorMessage } from "@/lib/error-message"
+
 import React, { useEffect, useState, useCallback } from "react"
 import Link from "next/link"
 import StatusBadge from "@/components/common/status-badge"
@@ -69,9 +71,9 @@ export default function ShortageDecisionCard({
       setReconciliation(data)
       setWaivedQty(data.commercial_shortage_quantity || 0)
       setRecoveryQty(data.outstanding_unproduced_quantity || 0)
-    } catch (err: any) {
+    } catch (err) {
       setReconciliationError(
-        err.message || "Failed to load shortage reconciliation"
+        errorMessage(err) || "Failed to load shortage reconciliation"
       )
     } finally {
       setLoadingReconciliation(false)
@@ -97,8 +99,12 @@ export default function ShortageDecisionCard({
   }, [line.id, parentJobCardId])
 
   useEffect(() => {
-    loadReconciliation()
-    loadJobCards()
+    // Deferred so no state is set synchronously in the effect; cancelled if deps change.
+    const timer = setTimeout(() => {
+      loadReconciliation()
+      loadJobCards()
+      }, 0)
+    return () => clearTimeout(timer)
   }, [loadReconciliation, loadJobCards])
 
   // Handlers for decisions
@@ -139,8 +145,8 @@ export default function ShortageDecisionCard({
       setActiveModal(null)
       await loadReconciliation()
       if (onResolved) onResolved()
-    } catch (err: any) {
-      setActionError(err.message || "Failed to approve shortage waiver.")
+    } catch (err) {
+      setActionError(errorMessage(err) || "Failed to approve shortage waiver.")
     } finally {
       setSubmitting(false)
     }
@@ -185,8 +191,8 @@ export default function ShortageDecisionCard({
       await loadReconciliation()
       await loadJobCards()
       if (onResolved) onResolved()
-    } catch (err: any) {
-      setActionError(err.message || "Failed to create recovery Job Card.")
+    } catch (err) {
+      setActionError(errorMessage(err) || "Failed to create recovery Job Card.")
     } finally {
       setSubmitting(false)
     }
@@ -212,8 +218,8 @@ export default function ShortageDecisionCard({
       setActiveModal(null)
       await loadReconciliation()
       if (onResolved) onResolved()
-    } catch (err: any) {
-      setActionError(err.message || "Failed to close production.")
+    } catch (err) {
+      setActionError(errorMessage(err) || "Failed to close production.")
     } finally {
       setSubmitting(false)
     }
@@ -234,8 +240,8 @@ export default function ShortageDecisionCard({
       setActiveModal(null)
       await loadReconciliation()
       if (onResolved) onResolved()
-    } catch (err: any) {
-      setActionError(err.message || "Failed to reopen production.")
+    } catch (err) {
+      setActionError(errorMessage(err) || "Failed to reopen production.")
     } finally {
       setSubmitting(false)
     }

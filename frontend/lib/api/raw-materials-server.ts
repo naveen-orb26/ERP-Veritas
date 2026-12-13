@@ -1,3 +1,4 @@
+import type { RawMaterialListSerializer } from "./generated-types"
 import { authenticatedFetch } from "@/lib/api/server-client"
 import { cookies }
 from "next/headers"
@@ -12,7 +13,7 @@ const API_BASE_URL =
 // =====================================================
 
 export async function
-getRawMaterialsServer() {
+getRawMaterialsServer(): Promise<RawMaterialListSerializer[]> {
 
   const cookieStore =
     await cookies()

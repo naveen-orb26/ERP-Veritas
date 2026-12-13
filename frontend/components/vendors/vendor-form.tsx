@@ -1,5 +1,7 @@
 "use client"
 
+import { errorMessage } from "@/lib/error-message"
+
 import { useState }
 from "react"
 
@@ -119,11 +121,11 @@ VendorForm({
 
       router.refresh()
 
-    } catch (err: any) {
+    } catch (err) {
 
       setError(
 
-        err.message ||
+        errorMessage(err) ||
 
         "Something went wrong"
       )

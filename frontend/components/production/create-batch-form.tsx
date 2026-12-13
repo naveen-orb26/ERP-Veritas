@@ -1,5 +1,7 @@
 "use client"
 
+import { errorMessage } from "@/lib/error-message"
+
 import {
   useState,
 } from "react"
@@ -64,11 +66,11 @@ async function handleSubmit(
 
     router.refresh()
 
-  } catch (err: any) {
+  } catch (err) {
 
     setError(
 
-      err.message
+      errorMessage(err)
       ||
       "Failed to create batch."
     )

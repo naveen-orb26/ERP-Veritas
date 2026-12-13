@@ -86,7 +86,7 @@ PacketsPage() {
           <tbody>
 
             {packets.map(
-              (packet: any) => (
+              (packet) => (
 
                 <tr
                   key={packet.id}

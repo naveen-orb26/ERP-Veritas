@@ -1,5 +1,7 @@
 "use client"
 
+import { errorMessage } from "@/lib/error-message"
+
 import React, { useState, useEffect, useMemo } from "react"
 import {
   X,
@@ -60,41 +62,49 @@ export default function StockAllocationModal({
 
   // 1. Fetch Packet Detail if not provided
   useEffect(() => {
-    if (!isOpen) return
-
-    setSuccessResult(null)
-    setSubmissionError(null)
-    setIsPartial(false)
-    setAllocationQty(stockPacket.quantity || 1)
-    setReason("")
-    setSelectedLineId("")
-
-    if (initialPacketDetail) {
-      setPacketDetail(initialPacketDetail)
-      setLoadingDetail(false)
-    } else if (stockPacket.packet) {
-      setLoadingDetail(true)
-      getPacketDetail(stockPacket.packet)
-        .then((data) => setPacketDetail(data))
-        .catch((err) => {
-          console.error("Failed to load packet detail:", err)
-        })
-        .finally(() => setLoadingDetail(false))
-    }
+    // Deferred so no state is set synchronously in the effect; cancelled if deps change.
+    const timer = setTimeout(() => {
+      if (!isOpen) return
+  
+      setSuccessResult(null)
+      setSubmissionError(null)
+      setIsPartial(false)
+      setAllocationQty(stockPacket.quantity || 1)
+      setReason("")
+      setSelectedLineId("")
+  
+      if (initialPacketDetail) {
+        setPacketDetail(initialPacketDetail)
+        setLoadingDetail(false)
+      } else if (stockPacket.packet) {
+        setLoadingDetail(true)
+        getPacketDetail(stockPacket.packet)
+          .then((data) => setPacketDetail(data))
+          .catch((err) => {
+            console.error("Failed to load packet detail:", err)
+          })
+          .finally(() => setLoadingDetail(false))
+      }
+      }, 0)
+    return () => clearTimeout(timer)
   }, [isOpen, stockPacket, initialPacketDetail])
 
   // 2. Fetch Sales Order Lines
   useEffect(() => {
-    if (!isOpen) return
-
-    setLoadingLines(true)
-    setLinesError(null)
-    getSalesOrderLines()
-      .then((data) => setOrderLines(Array.isArray(data) ? data : []))
-      .catch((err) => {
-        setLinesError(err.message || "Failed to load sales order lines.")
-      })
-      .finally(() => setLoadingLines(false))
+    // Deferred so no state is set synchronously in the effect; cancelled if deps change.
+    const timer = setTimeout(() => {
+      if (!isOpen) return
+  
+      setLoadingLines(true)
+      setLinesError(null)
+      getSalesOrderLines()
+        .then((data) => setOrderLines(Array.isArray(data) ? data : []))
+        .catch((err) => {
+          setLinesError(errorMessage(err) || "Failed to load sales order lines.")
+        })
+        .finally(() => setLoadingLines(false))
+      }, 0)
+    return () => clearTimeout(timer)
   }, [isOpen])
 
   // 3. Filter Sales Order Lines strictly by Product ID matching
@@ -159,8 +169,8 @@ export default function StockAllocationModal({
       if (onAllocated) {
         onAllocated(result)
       }
-    } catch (err: any) {
-      setSubmissionError(err.message || "Allocation failed. Check server requirements.")
+    } catch (err) {
+      setSubmissionError(errorMessage(err) || "Allocation failed. Check server requirements.")
     } finally {
       setSubmitting(false)
     }

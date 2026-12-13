@@ -1,8 +1,9 @@
+import type { DisplayValue, JobCardHeader } from "@/lib/api/production-types"
 
 import StatusBadge from "@/components/common/status-badge"
 
 type Props = {
-  header: any
+  header: JobCardHeader
 }
 
 export default function JobHeader({
@@ -111,7 +112,7 @@ function Info({
 
   label: string
 
-  value: any
+  value: DisplayValue
 
 }) {
 

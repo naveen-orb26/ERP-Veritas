@@ -1,5 +1,7 @@
 "use client"
 
+import { errorMessage } from "@/lib/error-message"
+
 import React, { useState } from "react"
 import {
   X,
@@ -49,8 +51,8 @@ export default function CancelReworkModal({
         onCancelled()
         onClose()
       }, 1200)
-    } catch (err: any) {
-      setError(err.message || "Failed to cancel rework operation.")
+    } catch (err) {
+      setError(errorMessage(err) || "Failed to cancel rework operation.")
       setSubmitting(false)
     }
   }

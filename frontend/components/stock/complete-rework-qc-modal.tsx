@@ -1,5 +1,7 @@
 "use client"
 
+import { errorMessage } from "@/lib/error-message"
+
 import React, { useState } from "react"
 import {
   X,
@@ -79,8 +81,8 @@ export default function CompleteReworkQCModal({
         onQCCompleted()
         onClose()
       }, 1200)
-    } catch (err: any) {
-      setError(err.message || "Failed to complete rework QC reinspection.")
+    } catch (err) {
+      setError(errorMessage(err) || "Failed to complete rework QC reinspection.")
       setSubmitting(false)
     }
   }

@@ -156,7 +156,7 @@ InventoryPage() {
 
             {
               inventory.map(
-                (item: any) => (
+                (item) => (
 
                   <tr
 

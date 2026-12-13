@@ -1,3 +1,4 @@
+import type { PacketSerializer, InspectionListSerializer } from "@/lib/api/generated-types"
 import { unstable_rethrow } from "next/navigation"
 import Link from "next/link"
 import { getPackets } from "@/lib/api/packets-server"
@@ -8,8 +9,8 @@ import { Package, Boxes, CheckCircle2, ArrowRight } from "lucide-react"
 export const dynamic = "force-dynamic"
 
 export default async function PackingHubPage() {
-  let packets: any[] = []
-  let inspections: any[] = []
+  let packets: PacketSerializer[] = []
+  let inspections: InspectionListSerializer[] = []
 
   try {
     packets = await getPackets()
@@ -28,11 +29,11 @@ export default async function PackingHubPage() {
   // Calculate high-level packing KPIs
   const totalPackets = packets.length
   const totalUnitsPacked = packets.reduce(
-    (sum: number, p: any) => sum + (Number(p.units_in_packet) || 0),
+    (sum: number, p) => sum + (Number(p.units_in_packet) || 0),
     0
   )
   const batchesAwaitingPacking = inspections.filter(
-    (ins: any) => (ins.accepted_quantity || 0) > 0
+    (ins) => (ins.accepted_quantity || 0) > 0
   )
 
   return (
@@ -132,7 +133,7 @@ export default async function PackingHubPage() {
                   </td>
                 </tr>
               ) : (
-                batchesAwaitingPacking.map((ins: any) => (
+                batchesAwaitingPacking.map((ins) => (
                   <tr key={ins.id} className="hover:bg-zinc-800/30 transition-colors">
                     <td className="px-5 py-4 font-medium text-white">
                       <Link
@@ -217,7 +218,7 @@ export default async function PackingHubPage() {
                   </td>
                 </tr>
               ) : (
-                packets.slice(0, 10).map((packet: any) => (
+                packets.slice(0, 10).map((packet) => (
                   <tr key={packet.id} className="hover:bg-zinc-800/30 transition-colors">
                     <td className="px-5 py-4 font-mono font-medium text-blue-400">
                       <Link

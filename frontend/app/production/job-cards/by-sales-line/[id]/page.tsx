@@ -82,7 +82,7 @@ JobCardsBySalesLinePage({
 
               jobCards.map(
 
-                (jobCard:any)=>(
+                (jobCard) =>(
 
                   <div
 

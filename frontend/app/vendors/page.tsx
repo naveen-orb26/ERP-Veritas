@@ -8,6 +8,15 @@ import {
 } from "@/lib/api/vendors"
 
 
+/** Vendor.contacts is a JSON list of {name, designation, phone, email, is_primary}. */
+function primaryContactName(contacts: unknown): string {
+  if (!Array.isArray(contacts)) return ""
+  const named = contacts.filter(
+    (c): c is { name: string; is_primary?: boolean } => !!c && typeof c === "object" && typeof c.name === "string" && c.name.trim() !== ""
+  )
+  return (named.find((c) => c.is_primary) ?? named[0])?.name ?? ""
+}
+
 export default async function
 VendorsPage() {
 
@@ -186,7 +195,7 @@ VendorsPage() {
           <tbody>
 
             {vendors.map(
-              (vendor: any) => (
+              (vendor) => (
 
                 <tr
 
@@ -232,10 +241,7 @@ VendorsPage() {
                       text-zinc-500
                     "
                   >
-                    {
-                      vendor.contact_person
-                      || "-"
-                    }
+                    {primaryContactName(vendor.contacts) || "-"}
                   </td>
 
                   <td

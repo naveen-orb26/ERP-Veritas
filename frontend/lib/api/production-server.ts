@@ -1,3 +1,4 @@
+import type { ProductionListSerializer, ProductionRequestSerializer } from "./generated-types"
 import { authenticatedFetch }
   from "./server-client"
 
@@ -5,7 +6,7 @@ const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL
 
 export async function
-getProductionRequests() {
+getProductionRequests(): Promise<ProductionRequestSerializer[]> {
 
   const response =
     await authenticatedFetch(
@@ -72,7 +73,7 @@ getPendingSalesOrderLines() {
 export async function
 getJobCardsBySalesLine(
   salesOrderLine: string
-) {
+): Promise<ProductionListSerializer[]> {
 
   const response =
     await authenticatedFetch(

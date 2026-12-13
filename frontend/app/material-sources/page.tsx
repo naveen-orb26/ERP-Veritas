@@ -220,7 +220,7 @@ MaterialSourcesPage() {
           <tbody>
 
             {materialSources.map(
-              (source: any) => (
+              (source) => (
 
                 <tr
 

@@ -1,5 +1,7 @@
 "use client"
 
+import { errorMessage } from "@/lib/error-message"
+
 import React, { useEffect, useState, useMemo } from "react"
 import {
   X,
@@ -63,43 +65,51 @@ export default function StockReworkInitiationModal({
 
   // 1. Fetch fresh physical Packet details
   useEffect(() => {
-    if (!isOpen || !stockPacket) return
-
-    setSubmissionError(null)
-    setSuccessResult(null)
-    setIsPartial(false)
-    setInputQty(stockPacket.quantity ? String(stockPacket.quantity) : "1")
-    setSelectedLineId("")
-    setReason("")
-    setRemarks("")
-
-    if (initialPacketDetail) {
-      setPacketDetail(initialPacketDetail)
-      setLoadingDetail(false)
-    } else {
-      setLoadingDetail(true)
-      getPacketDetail(stockPacket.packet)
-        .then((detail) => {
-          setPacketDetail(detail)
-        })
-        .catch((err) => {
-          console.error("Failed to load packet detail:", err)
-        })
-        .finally(() => setLoadingDetail(false))
-    }
+    // Deferred so no state is set synchronously in the effect; cancelled if deps change.
+    const timer = setTimeout(() => {
+      if (!isOpen || !stockPacket) return
+  
+      setSubmissionError(null)
+      setSuccessResult(null)
+      setIsPartial(false)
+      setInputQty(stockPacket.quantity ? String(stockPacket.quantity) : "1")
+      setSelectedLineId("")
+      setReason("")
+      setRemarks("")
+  
+      if (initialPacketDetail) {
+        setPacketDetail(initialPacketDetail)
+        setLoadingDetail(false)
+      } else {
+        setLoadingDetail(true)
+        getPacketDetail(stockPacket.packet)
+          .then((detail) => {
+            setPacketDetail(detail)
+          })
+          .catch((err) => {
+            console.error("Failed to load packet detail:", err)
+          })
+          .finally(() => setLoadingDetail(false))
+      }
+      }, 0)
+    return () => clearTimeout(timer)
   }, [isOpen, stockPacket, initialPacketDetail])
 
   // 2. Fetch destination order lines for optional destination assignment
   useEffect(() => {
-    if (!isOpen) return
-
-    setLoadingLines(true)
-    getSalesOrderLines()
-      .then((data) => setOrderLines(Array.isArray(data) ? data : []))
-      .catch((err) => {
-        console.error("Failed to load sales order lines:", err)
-      })
-      .finally(() => setLoadingLines(false))
+    // Deferred so no state is set synchronously in the effect; cancelled if deps change.
+    const timer = setTimeout(() => {
+      if (!isOpen) return
+  
+      setLoadingLines(true)
+      getSalesOrderLines()
+        .then((data) => setOrderLines(Array.isArray(data) ? data : []))
+        .catch((err) => {
+          console.error("Failed to load sales order lines:", err)
+        })
+        .finally(() => setLoadingLines(false))
+      }, 0)
+    return () => clearTimeout(timer)
   }, [isOpen])
 
   // Target product ID from packet
@@ -186,9 +196,9 @@ export default function StockReworkInitiationModal({
       if (onReworkInitiated) {
         onReworkInitiated(result)
       }
-    } catch (err: any) {
+    } catch (err) {
       setSubmissionError(
-        err.message || "Failed to initiate rework operation. Check server requirements."
+        errorMessage(err) || "Failed to initiate rework operation. Check server requirements."
       )
     } finally {
       setSubmitting(false)

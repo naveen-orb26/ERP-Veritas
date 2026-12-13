@@ -47,7 +47,7 @@ CreateJobCardPage({
   let request
   try {
     request = await getProductionRequest(productionRequest)
-  } catch (err: any) {
+  } catch (err) {
     unstable_rethrow(err)
     return (
       <div className="mx-auto max-w-2xl p-8 text-center text-white">

@@ -648,7 +648,7 @@ GRNDetailPage({
             <tbody>
 
               {grn.lines.map(
-                (line: any) => {
+                (line) => {
 
                   const lineTotal =
 

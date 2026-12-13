@@ -1,3 +1,4 @@
+import type { PurchaseOrderDetailSerializer, PurchaseOrderListSerializer } from "./generated-types"
 import { authenticatedFetch } from "@/lib/api/server-client"
 import "server-only"
 
@@ -16,7 +17,7 @@ const API_BASE_URL =
 // =====================================================
 
 export async function
-getPurchaseOrdersServer() {
+getPurchaseOrdersServer(): Promise<PurchaseOrderListSerializer[]> {
 
   const cookieStore =
 
@@ -71,7 +72,7 @@ getPurchaseOrdersServer() {
 export async function
 getPurchaseOrderServer(
   id: string
-) {
+): Promise<PurchaseOrderDetailSerializer> {
 
   const cookieStore =
 

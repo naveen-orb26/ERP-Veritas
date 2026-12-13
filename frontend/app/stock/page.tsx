@@ -1,6 +1,8 @@
 "use client"
 
-import React, { useEffect, useState, useMemo } from "react"
+import { errorMessage } from "@/lib/error-message"
+
+import React, { useEffect, useState, useMemo, useCallback } from "react"
 import Link from "next/link"
 import {
   Boxes,
@@ -37,22 +39,29 @@ export default function FinishedStockPage() {
   const [packingPacket, setPackingPacket] = useState<FinishedStockPacket | null>(null)
   const [reworkPacket, setReworkPacket] = useState<FinishedStockPacket | null>(null)
 
-  const fetchStock = async () => {
-    setLoading(true)
-    setError(null)
+  const fetchStockData = useCallback(async () => {
     try {
       const data = await getFinishedStock()
       setStockList(Array.isArray(data) ? data : [])
-    } catch (err: any) {
-      setError(err.message || "Failed to load finished stock.")
+    } catch (err) {
+      setError(errorMessage(err) || "Failed to load finished stock.")
     } finally {
       setLoading(false)
     }
+  }, [])
+
+  // Manual reloads show the spinner again; the first load starts in the loading state.
+  const fetchStock = () => {
+    setLoading(true)
+    setError(null)
+    return fetchStockData()
   }
 
   useEffect(() => {
-    fetchStock()
-  }, [])
+    // Started after the render (not inside the effect body); cancelled on unmount.
+    const timer = setTimeout(fetchStockData, 0)
+    return () => clearTimeout(timer)
+  }, [fetchStockData])
 
   // Classify each stock item with business semantics based on exposed listing fields
   const classifiedStock = useMemo(() => {

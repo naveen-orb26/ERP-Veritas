@@ -1,5 +1,7 @@
 "use client"
 
+import { errorMessage } from "@/lib/error-message"
+
 import { useState }
 from "react"
 
@@ -132,11 +134,11 @@ RawMaterialForm({
 
       router.refresh()
 
-    } catch (err: any) {
+    } catch (err) {
 
       setError(
 
-        err.message ||
+        errorMessage(err) ||
 
         "Failed to create raw material"
       )

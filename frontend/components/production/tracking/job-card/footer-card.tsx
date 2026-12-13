@@ -1,3 +1,4 @@
+import type { DisplayValue } from "@/lib/api/production-types"
 type Props = {
 
   footer: {
@@ -81,7 +82,7 @@ function Info({
 
   label: string
 
-  value: any
+  value: DisplayValue
 
 }) {
 

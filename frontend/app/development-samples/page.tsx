@@ -119,7 +119,7 @@ DevelopmentSamplesPage() {
           <tbody>
 
             {samples.map(
-              (item: any) => (
+              (item) => (
 
                 <tr
                   key={item.id}

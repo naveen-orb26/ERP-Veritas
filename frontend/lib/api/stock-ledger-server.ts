@@ -1,3 +1,4 @@
+import type { StockLedgerSerializer } from "./generated-types"
 import { authenticatedFetch } from "@/lib/api/server-client"
 import "server-only"
 
@@ -9,7 +10,7 @@ const API_BASE_URL =
     .NEXT_PUBLIC_API_BASE_URL
 
 export async function
-getStockLedgerServer() {
+getStockLedgerServer(): Promise<StockLedgerSerializer[]> {
 
   const cookieStore =
     await cookies()

@@ -137,7 +137,7 @@ export default async function InspectionPage() {
 
                                 : (
 
-                                    inspections.map((inspection: any) => (
+                                    inspections.map((inspection) => (
 
                                         <tr
                                             key={inspection.id}

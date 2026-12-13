@@ -1,3 +1,4 @@
+import type { WarehouseSerializer } from "@/lib/api/generated-types"
 import { unstable_rethrow } from "next/navigation"
 import Link from "next/link"
 import { getWarehousesServer } from "@/lib/api/warehouses-server"
@@ -6,7 +7,7 @@ import { Warehouse as WarehouseIcon, Building2, Package, CheckCircle2, XCircle }
 export const dynamic = "force-dynamic"
 
 export default async function WarehousesPage() {
-  let warehouses: any[] = []
+  let warehouses: WarehouseSerializer[] = []
 
   try {
     warehouses = await getWarehousesServer()
@@ -94,7 +95,7 @@ export default async function WarehousesPage() {
                   </td>
                 </tr>
               ) : (
-                warehouses.map((w: any) => (
+                warehouses.map((w) => (
                   <tr key={w.id} className="hover:bg-white/[0.02] transition-colors">
                     <td className="py-4 px-5 font-bold text-lime-400">
                       {w.warehouse_code}

@@ -1,3 +1,4 @@
+import type { RawMaterialInventorySerializer } from "./generated-types"
 import { authenticatedFetch } from "@/lib/api/server-client"
 
 import "server-only"
@@ -16,7 +17,7 @@ const API_BASE_URL =
 // =====================================================
 
 export async function
-getRawMaterialInventoryServer() {
+getRawMaterialInventoryServer(): Promise<RawMaterialInventorySerializer[]> {
 
   const cookieStore =
     await cookies()

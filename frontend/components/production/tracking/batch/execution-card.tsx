@@ -1,5 +1,6 @@
+import type { BatchDetail, DisplayValue } from "@/lib/api/production-types"
 type Props = {
-  batch: any
+  batch: BatchDetail
 }
 
 function Metric({
@@ -7,7 +8,7 @@ function Metric({
   value,
 }:{
   label:string
-  value:any
+  value: DisplayValue
 }){
 
   return(
@@ -56,7 +57,7 @@ export default function ExecutionCard({
   const totalStages = batch.stages.length
 
   const completedStages = batch.stages.filter(
-    (stage:any)=>
+    (stage) =>
       stage.status==="COMPLETED"
   ).length
 

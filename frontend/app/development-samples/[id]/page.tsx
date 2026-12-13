@@ -48,7 +48,7 @@ DevelopmentSampleDetailPage({
 
     <div className="p-6 space-y-8">
 
-      <a
+      <Link
 
         href="/development-samples"
 
@@ -69,7 +69,7 @@ DevelopmentSampleDetailPage({
         "
       >
         ← Back to Samples
-      </a>
+      </Link>
 
       {recipe_created && (
 

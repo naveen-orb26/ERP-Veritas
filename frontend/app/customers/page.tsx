@@ -1,3 +1,4 @@
+import Link from "next/link"
 import {
   getCustomers,
 } from "@/lib/api/customers"
@@ -30,7 +31,7 @@ CustomersPage() {
           Customers
         </h1>
 
-        <a
+        <Link
           href="/customers/create"
 
           className="
@@ -42,7 +43,7 @@ CustomersPage() {
           "
         >
           Add Customer
-        </a>
+        </Link>
 
       </div>
 
@@ -93,7 +94,7 @@ CustomersPage() {
 
             {
               customers.map(
-                (customer: any) => (
+                (customer) => (
 
                   <tr
                     key={customer.id}
@@ -106,7 +107,7 @@ CustomersPage() {
 
                     <td className="p-4">
 
-                      <a
+                      <Link
                         href={`/customers/${customer.id}`}
 
                         className="
@@ -116,7 +117,7 @@ CustomersPage() {
                         {
                           customer.customer_code
                         }
-                      </a>
+                      </Link>
 
                     </td>
 

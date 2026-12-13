@@ -1,8 +1,9 @@
+import type { BatchDetail } from "@/lib/api/production-types"
 import Link from "next/link"
 import StatusBadge from "@/components/common/status-badge"
 
 type Props = {
-  batch: any
+  batch: BatchDetail
 }
 
 
@@ -187,9 +188,7 @@ export default function BatchHeader({
             "
           >
             {
-            typeof batch.current_stage === "string"
-                ? batch.current_stage
-                : batch.current_stage?.stage_name ?? "-"
+            batch.current_stage || "-"
             }
           </p>
 

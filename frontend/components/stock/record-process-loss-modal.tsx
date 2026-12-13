@@ -1,5 +1,7 @@
 "use client"
 
+import { errorMessage } from "@/lib/error-message"
+
 import React, { useState } from "react"
 import {
   X,
@@ -66,8 +68,8 @@ export default function RecordProcessLossModal({
         onLossRecorded()
         onClose()
       }, 1200)
-    } catch (err: any) {
-      setError(err.message || "Failed to record process loss.")
+    } catch (err) {
+      setError(errorMessage(err) || "Failed to record process loss.")
       setSubmitting(false)
     }
   }

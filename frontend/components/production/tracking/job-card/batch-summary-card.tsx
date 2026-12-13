@@ -1,10 +1,11 @@
+import type { DisplayValue, JobCardBatchSummary } from "@/lib/api/production-types"
 import Link from "next/link"
 
 import StatusBadge from "@/components/common/status-badge"
 
 type Props = {
 
-  batches: any[]
+  batches: JobCardBatchSummary[]
 
 }
 
@@ -235,7 +236,7 @@ function Info({
 
   label: string
 
-  value: any
+  value: DisplayValue
 
 }) {
 

@@ -1,3 +1,5 @@
+import type { ComponentProps } from "react"
+
 import JobHeader from "./job-header"
 
 import OrderProductCard from "../batch/order-product-card"
@@ -16,9 +18,21 @@ import FooterCard from "./footer-card"
 
 import MaterialsCard from "./materials-card"
 
+/** GET /api/production/{id}/ (ProductionDetailSerializer): each section is
+ * typed by the card that renders it. */
+type JobCardDetailData = ComponentProps<typeof OrderProductCard>["data"] & {
+  header: ComponentProps<typeof JobHeader>["header"]
+  planning_summary: ComponentProps<typeof PlanningSummaryCard>["planning"]
+  quantity_summary: ComponentProps<typeof QuantitySummaryCard>["quantity"]
+  progress_summary: ComponentProps<typeof ProgressSummaryCard>["progress"]
+  batch_summary: ComponentProps<typeof BatchSummaryCard>["batches"]
+  workflow: ComponentProps<typeof WorkflowCard>["workflow"]
+  footer: ComponentProps<typeof FooterCard>["footer"]
+}
+
 type Props = {
 
-  jobCard: any
+  jobCard: JobCardDetailData
 
   jobCardId: number | string
 

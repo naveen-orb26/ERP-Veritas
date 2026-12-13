@@ -1,6 +1,8 @@
 "use client"
 
-import React, { useEffect, useState, useMemo } from "react"
+import { errorMessage } from "@/lib/error-message"
+
+import React, { useEffect, useState, useMemo, useCallback } from "react"
 import Link from "next/link"
 import {
   Wrench,
@@ -32,22 +34,29 @@ export default function StockReworkListingPage() {
   const [activeTab, setActiveTab] = useState<TabKey>("all")
   const [searchQuery, setSearchQuery] = useState("")
 
-  const fetchOperations = async () => {
-    setLoading(true)
-    setError(null)
+  const fetchOperationsData = useCallback(async () => {
     try {
       const data = await getReworkOperations()
       setOperations(Array.isArray(data) ? data : [])
-    } catch (err: any) {
-      setError(err.message || "Failed to load stock rework operations.")
+    } catch (err) {
+      setError(errorMessage(err) || "Failed to load stock rework operations.")
     } finally {
       setLoading(false)
     }
+  }, [])
+
+  // Manual reloads show the spinner again; the first load starts in the loading state.
+  const fetchOperations = () => {
+    setLoading(true)
+    setError(null)
+    return fetchOperationsData()
   }
 
   useEffect(() => {
-    fetchOperations()
-  }, [])
+    // Started after the render (not inside the effect body); cancelled on unmount.
+    const timer = setTimeout(fetchOperationsData, 0)
+    return () => clearTimeout(timer)
+  }, [fetchOperationsData])
 
   // Metrics
   const metrics = useMemo(() => {

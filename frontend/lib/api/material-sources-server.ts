@@ -1,3 +1,4 @@
+import type { MaterialSourceSerializer } from "./generated-types"
 import { authenticatedFetch } from "@/lib/api/server-client"
 import "server-only"
 
@@ -15,7 +16,7 @@ const API_BASE_URL =
 // =====================================================
 
 export async function
-getMaterialSourcesServer() {
+getMaterialSourcesServer(): Promise<MaterialSourceSerializer[]> {
 
   const cookieStore =
     await cookies()

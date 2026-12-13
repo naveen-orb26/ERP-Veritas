@@ -1,3 +1,4 @@
+import type { PacketSerializer } from "./generated-types"
 import {
   authenticatedFetch,
 } from "./server-client"
@@ -6,7 +7,7 @@ const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL
 
 export async function
-getPackets() {
+getPackets(): Promise<PacketSerializer[]> {
 
   const response =
     await authenticatedFetch(

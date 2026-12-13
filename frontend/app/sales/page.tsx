@@ -215,7 +215,7 @@ SalesPage() {
 
             {
               salesOrders.map(
-                (order: any) => (
+                (order) => (
 
                   <tr
 
@@ -318,6 +318,15 @@ SalesPage() {
 
                       <span
                         className={
+
+                          // No delivery date: no urgency colour (null <= 3 would be true).
+                          order.remaining_days == null
+
+                          ?
+
+                          "text-zinc-500"
+
+                          :
 
                           order.remaining_days < 0
 

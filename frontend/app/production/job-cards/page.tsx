@@ -135,7 +135,7 @@ JobCardsPage() {
                 : (
 
                   jobCards.map(
-                    (job: any) => (
+                    (job) => (
 
                       <tr
                         key={job.id}

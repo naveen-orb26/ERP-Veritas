@@ -1,3 +1,4 @@
+import type { ProductionListSerializer, ProductionRequestSerializer } from "@/lib/api/generated-types"
 import { unstable_rethrow } from "next/navigation"
 import Link from "next/link"
 import StatusBadge from "@/components/common/status-badge"
@@ -18,8 +19,8 @@ import {
 export const dynamic = "force-dynamic"
 
 export default async function ProductionHubPage() {
-  let jobCards: any[] = []
-  let requests: any[] = []
+  let jobCards: ProductionListSerializer[] = []
+  let requests: ProductionRequestSerializer[] = []
 
   try {
     jobCards = await getJobCards()
@@ -37,16 +38,16 @@ export default async function ProductionHubPage() {
 
   const totalJobCards = jobCards.length
   const inProgressCards = jobCards.filter(
-    (j: any) =>
+    (j) =>
       j.status === "IN_PROGRESS" ||
       j.status === "WIP" ||
       j.status === "IN_PRODUCTION"
   ).length
   const completedCards = jobCards.filter(
-    (j: any) => j.status === "COMPLETED" || j.status === "FINISHED"
+    (j) => j.status === "COMPLETED" || j.status === "FINISHED"
   ).length
   const pendingRequests = requests.filter(
-    (r: any) =>
+    (r) =>
       r.status === "PENDING" ||
       r.status === "DRAFT" ||
       r.status === "PENDING_JOB_CARD"
@@ -220,7 +221,7 @@ export default async function ProductionHubPage() {
                   </td>
                 </tr>
               ) : (
-                jobCards.slice(0, 8).map((job: any) => (
+                jobCards.slice(0, 8).map((job) => (
                   <tr
                     key={job.id}
                     className="hover:bg-white/[0.02] transition-colors"
@@ -234,7 +235,7 @@ export default async function ProductionHubPage() {
                       </Link>
                     </td>
                     <td className="py-4 px-5 text-zinc-300">
-                      {job.product_name || job.product?.product_name || "Trims Batch"}
+                      {job.product_name || "—"}
                     </td>
                     <td className="py-4 px-5 text-zinc-400">
                       {job.customer_name ? (

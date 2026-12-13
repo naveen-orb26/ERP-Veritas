@@ -1,6 +1,8 @@
 "use client"
 
-import React, { useEffect, useState, use } from "react"
+import { errorMessage } from "@/lib/error-message"
+
+import React, { useEffect, useState, use, useCallback } from "react"
 import Link from "next/link"
 import {
   ArrowLeft,
@@ -52,9 +54,7 @@ export default function StockPacketDetailPage({ params }: PageProps) {
   const [isPackModalOpen, setIsPackModalOpen] = useState(false)
   const [isReworkModalOpen, setIsReworkModalOpen] = useState(false)
 
-  const loadData = async () => {
-    setLoading(true)
-    setError(null)
+  const fetchLoadData = useCallback(async () => {
     try {
       // 1. Fetch FinishedStockPacket record by route ID
       const stockData = await getFinishedStockDetail(stockPacketId)
@@ -76,16 +76,25 @@ export default function StockPacketDetailPage({ params }: PageProps) {
         filteredMovements.sort((a, b) => b.id - a.id)
         setMovements(filteredMovements)
       }
-    } catch (err: any) {
-      setError(err.message || "Failed to load stock packet details.")
+    } catch (err) {
+      setError(errorMessage(err) || "Failed to load stock packet details.")
     } finally {
       setLoading(false)
     }
+  }, [stockPacketId])
+
+  // Manual reloads show the spinner again; the first load starts in the loading state.
+  const loadData = () => {
+    setLoading(true)
+    setError(null)
+    return fetchLoadData()
   }
 
   useEffect(() => {
-    loadData()
-  }, [stockPacketId])
+    // Started after the render (not inside the effect body); cancelled on unmount.
+    const timer = setTimeout(fetchLoadData, 0)
+    return () => clearTimeout(timer)
+  }, [fetchLoadData])
 
   // Comprehensive business state classification using both stock record and physical packet
   const classification = stockRecord

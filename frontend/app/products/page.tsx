@@ -1,3 +1,4 @@
+import Link from "next/link"
 import {
 
   getProducts,
@@ -50,7 +51,7 @@ ProductsPage() {
 
         </div>
 
-        <a
+        <Link
           href="/products/create"
 
           className="
@@ -65,7 +66,7 @@ ProductsPage() {
           "
         >
           Add Product
-        </a>
+        </Link>
 
       </div>
 

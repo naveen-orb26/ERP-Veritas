@@ -1,5 +1,7 @@
 "use client"
 
+import { errorMessage } from "@/lib/error-message"
+
 import React, { useEffect, useState, useMemo } from "react"
 import {
   X,
@@ -59,48 +61,57 @@ export default function ReservedStockPackingModal({
 
   // 1. Fetch fresh physical Packet details
   useEffect(() => {
-    if (!isOpen || !stockPacket) return
-
-    setSubmissionError(null)
-    setSuccessResult(null)
-    setIsPartial(false)
-    setPackQty(stockPacket.quantity ? String(stockPacket.quantity) : "1")
-    setReason("")
-
-    if (initialPacketDetail && initialPacketDetail.sales_order_line) {
-      setPacketDetail(initialPacketDetail)
-      setLoadingDetail(false)
-    } else {
-      setLoadingDetail(true)
-      getPacketDetail(stockPacket.packet)
-        .then((detail) => {
-          setPacketDetail(detail)
-        })
-        .catch((err) => {
-          console.error("Failed to load packet detail:", err)
-        })
-        .finally(() => setLoadingDetail(false))
-    }
+    // Deferred so no state is set synchronously in the effect; cancelled if deps change.
+    const timer = setTimeout(() => {
+      if (!isOpen || !stockPacket) return
+  
+      setSubmissionError(null)
+      setSuccessResult(null)
+      setIsPartial(false)
+      setPackQty(stockPacket.quantity ? String(stockPacket.quantity) : "1")
+      setReason("")
+  
+      if (initialPacketDetail && initialPacketDetail.sales_order_line) {
+        setPacketDetail(initialPacketDetail)
+        setLoadingDetail(false)
+      } else {
+        setLoadingDetail(true)
+        getPacketDetail(stockPacket.packet)
+          .then((detail) => {
+            setPacketDetail(detail)
+          })
+          .catch((err) => {
+            console.error("Failed to load packet detail:", err)
+          })
+          .finally(() => setLoadingDetail(false))
+      }
+      }, 0)
+    return () => clearTimeout(timer)
   }, [isOpen, stockPacket, initialPacketDetail])
 
   // 2. Fetch destination order lines to show line fulfilment context
   useEffect(() => {
-    if (!isOpen) return
-
-    setLoadingLines(true)
-    getSalesOrderLines()
-      .then((data) => setOrderLines(Array.isArray(data) ? data : []))
-      .catch((err) => {
-        console.error("Failed to load sales order lines:", err)
-      })
-      .finally(() => setLoadingLines(false))
+    // Deferred so no state is set synchronously in the effect; cancelled if deps change.
+    const timer = setTimeout(() => {
+      if (!isOpen) return
+  
+      setLoadingLines(true)
+      getSalesOrderLines()
+        .then((data) => setOrderLines(Array.isArray(data) ? data : []))
+        .catch((err) => {
+          console.error("Failed to load sales order lines:", err)
+        })
+        .finally(() => setLoadingLines(false))
+      }, 0)
+    return () => clearTimeout(timer)
   }, [isOpen])
 
   // Find destination order line
+  const destinationLineId = packetDetail?.sales_order_line
   const destLine = useMemo(() => {
-    if (!packetDetail?.sales_order_line) return null
-    return orderLines.find((l) => l.id === packetDetail.sales_order_line) || null
-  }, [orderLines, packetDetail?.sales_order_line])
+    if (!destinationLineId) return null
+    return orderLines.find((l) => l.id === destinationLineId) || null
+  }, [orderLines, destinationLineId])
 
   // Eligibility evaluation
   const availableQty = stockPacket.quantity || packetDetail?.units_in_packet || 0
@@ -166,9 +177,9 @@ export default function ReservedStockPackingModal({
       if (onPacked) {
         onPacked(result)
       }
-    } catch (err: any) {
+    } catch (err) {
       setSubmissionError(
-        err.message || "Failed to pack reserved stock. Verify server requirements."
+        errorMessage(err) || "Failed to pack reserved stock. Verify server requirements."
       )
     } finally {
       setSubmitting(false)

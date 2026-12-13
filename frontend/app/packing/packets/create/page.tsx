@@ -1,3 +1,4 @@
+import Link from "next/link"
 import { unstable_rethrow } from "next/navigation"
 import {
   getInspectionByBatch,
@@ -24,12 +25,12 @@ PacketCreatePage({
         <p className="mb-6 text-zinc-400">
           A completed and inspected production batch is required to generate packets.
         </p>
-        <a
+        <Link
           href="/inspection"
           className="inline-flex items-center rounded-lg bg-lime-400 px-5 py-2.5 font-semibold text-black transition-colors hover:bg-lime-300"
         >
           View Inspected Batches →
-        </a>
+        </Link>
       </div>
     )
   }
@@ -37,7 +38,7 @@ PacketCreatePage({
   let inspection
   try {
     inspection = await getInspectionByBatch(params.batch)
-  } catch (err: any) {
+  } catch (err) {
     unstable_rethrow(err)
     return (
       <div className="mx-auto max-w-2xl p-8 text-center text-white">
@@ -45,12 +46,12 @@ PacketCreatePage({
         <p className="mb-6 text-zinc-400">
           No completed inspection was found for Batch #{params.batch}. Ensure inspection is completed first.
         </p>
-        <a
+        <Link
           href="/inspection"
           className="inline-flex items-center rounded-lg bg-zinc-800 px-5 py-2.5 font-medium text-white hover:bg-zinc-700"
         >
           Back to Inspections
-        </a>
+        </Link>
       </div>
     )
   }

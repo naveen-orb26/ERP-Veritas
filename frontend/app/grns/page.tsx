@@ -219,7 +219,7 @@ GRNsPage() {
           <tbody>
 
             {grns.map(
-              (grn: any) => (
+              (grn) => (
 
                 <tr
 

@@ -1,5 +1,7 @@
 "use client"
 
+import { errorMessage } from "@/lib/error-message"
+
 import {
   useEffect,
   useState,
@@ -88,8 +90,8 @@ InspectionForm({
         }
 
         setPrefill(data)
-      } catch (err: any) {
-        setPrefillError(err.message || "Failed to load batch details for inspection.")
+      } catch (err) {
+        setPrefillError(errorMessage(err) || "Failed to load batch details for inspection.")
       }
     }
 
@@ -143,13 +145,13 @@ InspectionForm({
         `/inspection/${inspection.id}`
       )
 
-    } catch (error: any) {
+    } catch (error) {
 
       try {
 
         const parsed =
           JSON.parse(
-            error.message
+            errorMessage(error)
           )
 
         setError(
@@ -168,7 +170,7 @@ InspectionForm({
       } catch {
 
         setError(
-          error.message
+          errorMessage(error)
         )
       }
 

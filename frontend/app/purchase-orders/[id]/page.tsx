@@ -587,7 +587,7 @@ PurchaseOrderDetailPage({
           <tbody>
 
             {po.lines.map(
-              (line: any) => (
+              (line) => (
 
                 <tr
                   key={line.id}

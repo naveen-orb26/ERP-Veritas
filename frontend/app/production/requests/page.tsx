@@ -129,7 +129,7 @@ ProductionRequestsPage() {
             {
 
               requests.map(
-                (request: any) => (
+                (request) => (
 
                   <tr
                     key={request.id}

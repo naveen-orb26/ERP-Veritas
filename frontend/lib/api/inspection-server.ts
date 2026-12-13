@@ -1,9 +1,10 @@
+import type { InspectionListSerializer } from "./generated-types"
 import { authenticatedFetch } from "./server-client";
 
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL;
 
-export async function getInspections() {
+export async function getInspections(): Promise<InspectionListSerializer[]> {
 
     const response =
         await authenticatedFetch(

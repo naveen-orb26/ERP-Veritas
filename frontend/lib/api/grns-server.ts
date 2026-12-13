@@ -1,3 +1,4 @@
+import type { GRNDetailSerializer, GRNListSerializer } from "./generated-types"
 import { authenticatedFetch } from "@/lib/api/server-client"
 import "server-only"
 
@@ -15,7 +16,7 @@ const API_BASE_URL =
 // =====================================================
 
 export async function
-getGRNsServer() {
+getGRNsServer(): Promise<GRNListSerializer[]> {
 
   const cookieStore =
     await cookies()
@@ -63,7 +64,7 @@ getGRNsServer() {
 export async function
 getGRNServer(
   id: string
-) {
+): Promise<GRNDetailSerializer> {
 
   const cookieStore =
     await cookies()

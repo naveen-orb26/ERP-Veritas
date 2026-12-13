@@ -1,5 +1,7 @@
 "use client"
 
+import { errorMessage } from "@/lib/error-message"
+
 import { useState } from "react"
 
 import { useRouter }
@@ -97,9 +99,9 @@ JobCardForm({
         "/production/job-cards"
       )
 
-    } catch (error: any) {
+    } catch (error) {
 
-      alert(error.message)
+      alert(errorMessage(error))
 
     } finally {
 

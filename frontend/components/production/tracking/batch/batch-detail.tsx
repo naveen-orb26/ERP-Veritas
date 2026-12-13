@@ -1,3 +1,4 @@
+import type { BatchDetail } from "@/lib/api/production-types"
 import BatchHeader from "./batch-header"
 
 import OrderProductCard from "./order-product-card"
@@ -16,7 +17,7 @@ import PackingCard from "@/components/packing/packing-card"
 
 type Props = {
 
-  batch: any
+  batch: BatchDetail
 
 }
 

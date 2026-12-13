@@ -144,7 +144,7 @@ StockLedgerPage() {
 
           ) : (
             ledger.map(
-              (entry: any) => (
+              (entry) => (
 
                 <tr
                   key={entry.id}

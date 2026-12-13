@@ -1,5 +1,7 @@
 "use client"
 
+import { errorMessage } from "@/lib/error-message"
+
 import { useState } from "react"
 
 import { useRouter } from "next/navigation"
@@ -50,10 +52,10 @@ export default function LoginPage() {
       const searchParams = new URLSearchParams(window.location.search)
       const redirectUrl = searchParams.get("redirect") || "/"
       window.location.href = redirectUrl
-    } catch (err: any) {
+    } catch (err) {
       console.error("[LOGIN] Login error details:", err)
       setError(
-        err.message ||
+        errorMessage(err) ||
         "Login failed."
       )
     } finally {

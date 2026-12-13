@@ -1,6 +1,8 @@
 "use client"
 
-import React, { useEffect, useState, use } from "react"
+import { errorMessage } from "@/lib/error-message"
+
+import React, { useEffect, useState, use, useCallback } from "react"
 import Link from "next/link"
 import {
   ArrowLeft,
@@ -53,9 +55,7 @@ export default function ReworkOperationDetailPage({ params }: PageProps) {
   const [isCompleteQCModalOpen, setIsCompleteQCModalOpen] = useState(false)
   const [isCancelModalOpen, setIsCancelModalOpen] = useState(false)
 
-  const loadData = async () => {
-    setLoading(true)
-    setError(null)
+  const fetchLoadData = useCallback(async () => {
     try {
       const [opData, lineageData] = await Promise.all([
         getReworkOperation(operationId),
@@ -63,16 +63,25 @@ export default function ReworkOperationDetailPage({ params }: PageProps) {
       ])
       setOperation(opData)
       setLineage(lineageData)
-    } catch (err: any) {
-      setError(err.message || `Failed to load rework operation #${operationId}.`)
+    } catch (err) {
+      setError(errorMessage(err) || `Failed to load rework operation #${operationId}.`)
     } finally {
       setLoading(false)
     }
+  }, [operationId])
+
+  // Manual reloads show the spinner again; the first load starts in the loading state.
+  const loadData = () => {
+    setLoading(true)
+    setError(null)
+    return fetchLoadData()
   }
 
   useEffect(() => {
-    loadData()
-  }, [operationId])
+    // Started after the render (not inside the effect body); cancelled on unmount.
+    const timer = setTimeout(fetchLoadData, 0)
+    return () => clearTimeout(timer)
+  }, [fetchLoadData])
 
   const statusBadge = operation ? getReworkStatusBadge(operation.status) : null
 

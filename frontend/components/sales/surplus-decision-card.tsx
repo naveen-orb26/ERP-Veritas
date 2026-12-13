@@ -1,5 +1,7 @@
 "use client"
 
+import { errorMessage } from "@/lib/error-message"
+
 import { useState } from "react"
 import { resolveOrderSurplus } from "@/lib/api/sales"
 
@@ -58,8 +60,8 @@ export default function SurplusDecisionCard({
       setActiveOption(null)
       if (onResolved) onResolved()
       else window.location.reload()
-    } catch (err: any) {
-      setError(err.message || "Failed to approve excess")
+    } catch (err) {
+      setError(errorMessage(err) || "Failed to approve excess")
     } finally {
       setLoading(false)
     }
@@ -78,8 +80,8 @@ export default function SurplusDecisionCard({
       setActiveOption(null)
       if (onResolved) onResolved()
       else window.location.reload()
-    } catch (err: any) {
-      setError(err.message || "Failed to retain surplus as stock")
+    } catch (err) {
+      setError(errorMessage(err) || "Failed to retain surplus as stock")
     } finally {
       setLoading(false)
     }

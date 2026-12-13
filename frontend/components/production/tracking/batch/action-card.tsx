@@ -1,4 +1,7 @@
 "use client"
+import type { BatchDetail } from "@/lib/api/production-types"
+
+import { errorMessage } from "@/lib/error-message"
 
 import React, { useState } from "react"
 import Link from "next/link"
@@ -10,7 +13,7 @@ import {
 } from "@/lib/api/stages-client"
 
 type Props = {
-  batch: any
+  batch: BatchDetail
 }
 
 export default function ActionCard({
@@ -24,12 +27,12 @@ export default function ActionCard({
   const isFrozen = Boolean(batch.is_frozen)
 
   const activeStage = batch.stages.find(
-    (stage: any) =>
+    (stage) =>
       stage.status === "IN_PROGRESS"
   )
 
   const pendingStage = batch.stages.find(
-    (stage: any) =>
+    (stage) =>
       stage.status === "PENDING"
   )
 
@@ -41,13 +44,13 @@ export default function ActionCard({
     try {
       await startStage(batch.id)
       router.refresh()
-    } catch (err: any) {
+    } catch (err) {
       let msg = "Failed to start stage"
       try {
-        const parsed = JSON.parse(err.message)
-        msg = parsed.detail || err.message
+        const parsed = JSON.parse(errorMessage(err))
+        msg = parsed.detail || errorMessage(err)
       } catch {
-        msg = err.message || msg
+        msg = errorMessage(err) || msg
       }
       setActionError(msg)
       router.refresh()
@@ -64,13 +67,13 @@ export default function ActionCard({
     try {
       await completeStage(batch.id)
       router.refresh()
-    } catch (err: any) {
+    } catch (err) {
       let msg = "Failed to complete stage"
       try {
-        const parsed = JSON.parse(err.message)
-        msg = parsed.detail || err.message
+        const parsed = JSON.parse(errorMessage(err))
+        msg = parsed.detail || errorMessage(err)
       } catch {
-        msg = err.message || msg
+        msg = errorMessage(err) || msg
       }
       setActionError(msg)
       router.refresh()

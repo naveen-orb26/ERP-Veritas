@@ -1,8 +1,12 @@
+import type { BatchDetail, DisplayValue, OrderHeaderFields, ProductFields } from "@/lib/api/production-types"
 import ProductImage from "@/components/common/product-image"
 
+type OrderProductSource = OrderHeaderFields &
+  ProductFields & { header?: OrderHeaderFields; product?: ProductFields }
+
 type Props = {
-  batch?: any
-  data?: any
+  batch?: BatchDetail
+  data?: OrderProductSource
 }
 
 function Row({
@@ -10,7 +14,7 @@ function Row({
   value,
 }: {
   label: string
-  value: any
+  value: DisplayValue
 }) {
   return (
     <div
@@ -51,11 +55,12 @@ export default function OrderProductCard({
 
   // Supports both Batch Detail and Job Card Detail
 
-  const source = batch ?? data
+  // A batch is flat; a job card nests header and product.
+  const source: OrderProductSource = batch ?? data ?? {}
 
-  const header = source.header ?? source
+  const header: OrderHeaderFields = source.header ?? source
 
-  const product = source.product ?? source
+  const product: ProductFields = source.product ?? source
 
   return (
     <div
@@ -89,9 +94,9 @@ export default function OrderProductCard({
 
           src={product.image}
 
-          alt={product.product_name}
+          alt={product.product_name ?? "Product"}
 
-          srNumber={product.sr_number}
+          srNumber={product.sr_number ?? undefined}
 
         />
 

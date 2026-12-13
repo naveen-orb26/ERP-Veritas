@@ -1,5 +1,7 @@
 "use client"
 
+import { errorMessage } from "@/lib/error-message"
+
 import { useState }
 from "react"
 
@@ -307,13 +309,13 @@ GRNForm({
 
       router.refresh()
 
-    } catch (err: any) {
+    } catch (err) {
 
       console.error(err)
 
       setError(
 
-        err.message ||
+        errorMessage(err) ||
 
         "Failed to save GRN"
       )

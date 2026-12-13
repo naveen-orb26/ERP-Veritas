@@ -46,46 +46,50 @@ export default function DispatchForm({
   const [quantities, setQuantities] = useState<Record<number, number>>({})
 
   useEffect(() => {
-    if (!selectedOrder) {
-      setPreview(null)
-      return
-    }
-
-    async function load() {
-      setLoading(true)
-      setError("")
-
-      try {
-        const response = await fetch(
-          `${API_BASE_URL}/api/sales-orders/${selectedOrder}/dispatch-preview/`,
-          {
-            credentials: "include",
-          }
-        )
-
-        if (!response.ok) {
-          const errData = await response.json().catch(() => null)
-          throw new Error(
-            extractErrorMessage(errData) || "Failed to load dispatch preview."
-          )
-        }
-
-        const data = await response.json()
-        setPreview(data)
-
-        const values: Record<number, number> = {}
-        data.lines.forEach((line: any) => {
-          values[line.id] = 0
-        })
-        setQuantities(values)
-      } catch (err: any) {
-        setError(extractErrorMessage(err))
-      } finally {
-        setLoading(false)
+    // Deferred so no state is set synchronously in the effect; cancelled if deps change.
+    const timer = setTimeout(() => {
+      if (!selectedOrder) {
+        setPreview(null)
+        return
       }
-    }
-
-    load()
+  
+      async function load() {
+        setLoading(true)
+        setError("")
+  
+        try {
+          const response = await fetch(
+            `${API_BASE_URL}/api/sales-orders/${selectedOrder}/dispatch-preview/`,
+            {
+              credentials: "include",
+            }
+          )
+  
+          if (!response.ok) {
+            const errData = await response.json().catch(() => null)
+            throw new Error(
+              extractErrorMessage(errData) || "Failed to load dispatch preview."
+            )
+          }
+  
+          const data = await response.json()
+          setPreview(data)
+  
+          const values: Record<number, number> = {}
+          data.lines.forEach((line: any) => {
+            values[line.id] = 0
+          })
+          setQuantities(values)
+        } catch (err) {
+          setError(extractErrorMessage(err))
+        } finally {
+          setLoading(false)
+        }
+      }
+  
+      load()
+      }, 0)
+    return () => clearTimeout(timer)
   }, [selectedOrder])
 
   const totalQuantity = useMemo(() => {
@@ -148,7 +152,7 @@ export default function DispatchForm({
 
       const dispatch = await createDispatch(payload)
       router.push(`/dispatch/${dispatch.id}`)
-    } catch (err: any) {
+    } catch (err) {
       setError(extractErrorMessage(err))
     } finally {
       setSubmitting(false)

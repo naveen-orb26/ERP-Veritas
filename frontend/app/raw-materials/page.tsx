@@ -219,7 +219,7 @@ RawMaterialsPage() {
           <tbody>
 
             {rawMaterials.map(
-              (material: any) => (
+              (material) => (
 
                 <tr
 

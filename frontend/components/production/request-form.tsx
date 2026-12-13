@@ -1,5 +1,7 @@
 "use client"
 
+import { errorMessage } from "@/lib/error-message"
+
 import {
   useMemo,
   useState,
@@ -165,11 +167,6 @@ export default function RequestForm({
 
   const productionRequest = initialData
 
-  if (mode === "edit" && !productionRequest) {
-
-    return null
-
-  }
 
   const [
 
@@ -300,6 +297,11 @@ export default function RequestForm({
 
 ])
 
+  // After every hook: hooks must run in the same order on every render.
+  if (mode === "edit" && !productionRequest) {
+    return null
+  }
+
   async function
     handleCancel(){
 
@@ -388,11 +390,11 @@ export default function RequestForm({
 
       router.refresh()
 
-    } catch (err: any) {
+    } catch (err) {
 
       setError(
 
-        err.message ||
+        errorMessage(err) ||
 
         "Failed to save request."
       )

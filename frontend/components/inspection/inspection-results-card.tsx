@@ -1,5 +1,7 @@
 "use client"
 
+import { errorMessage } from "@/lib/error-message"
+
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { resolveRejection } from "@/lib/api/packets-client"
@@ -79,8 +81,8 @@ export default function InspectionResultsCard({ inspection }: Props) {
       setSuccess(`Successfully logged ${resolveQty} units as scrap${parsedWeight !== undefined ? ` (${parsedWeight} kg)` : ""}.`)
       setShowResolutionForm(false)
       router.refresh()
-    } catch (err: any) {
-      setError(err.message || "Failed to resolve rejection.")
+    } catch (err) {
+      setError(errorMessage(err) || "Failed to resolve rejection.")
     } finally {
       setLoading(false)
     }

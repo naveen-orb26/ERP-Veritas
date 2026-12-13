@@ -1,3 +1,4 @@
+import type { CustomerListSerializer } from "./generated-types"
 import { cookies } from "next/headers"
 
 import { authenticatedFetch }
@@ -23,7 +24,7 @@ export interface Customer {
 // GET CUSTOMERS
 // =====================================================
 
-export async function getCustomers() {
+export async function getCustomers(): Promise<CustomerListSerializer[]> {
 
   const cookieStore =
     await cookies()

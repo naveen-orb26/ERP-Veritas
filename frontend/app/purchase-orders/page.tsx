@@ -304,7 +304,7 @@ PurchaseOrdersPage() {
           <tbody>
 
             {purchaseOrders.map(
-              (purchaseOrder: any) => (
+              (purchaseOrder) => (
 
                 <tr
 

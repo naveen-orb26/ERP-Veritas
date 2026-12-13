@@ -36,6 +36,8 @@ class WarehouseSerializer(
                 "warehouse_type",
 
                 "is_active",
+
+                "remarks",
             ]
 
 
