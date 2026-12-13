@@ -1,3 +1,4 @@
+import { unstable_rethrow } from "next/navigation"
 import Link from "next/link"
 import StatusBadge from "@/components/common/status-badge"
 import { getJobCards } from "@/lib/api/job-cards-server"
@@ -23,12 +24,14 @@ export default async function ProductionHubPage() {
   try {
     jobCards = await getJobCards()
   } catch (e) {
+    unstable_rethrow(e)
     console.error("Failed to load job cards:", e)
   }
 
   try {
     requests = await getProductionRequests()
   } catch (e) {
+    unstable_rethrow(e)
     console.error("Failed to load production requests:", e)
   }
 

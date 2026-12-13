@@ -1,104 +1,43 @@
-from core.permissions import RoleAccess
-from django.shortcuts import render
-
-from django.db.models import Sum
-from django.db.models import F
-
-from django.db.models.functions import Coalesce
-
-from rest_framework.views import APIView
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
-from sales.models import SalesOrderLine
-from production.models import Production
-from dispatch.models import Dispatch
 from activity_log.models import ActivityLog
+from core.permissions import RoleAccess
 
-from rest_framework.permissions import AllowAny
-
+from .analytics import RANGES, build_analytics, snapshot
 
 
 class DashboardOverviewAPIView(APIView):
-    
+    """Current state only (no period): backlog, stock, production, receivables,
+    alerts, plus the latest activity. Board and admin (D5)."""
+
     permission_classes = [RoleAccess]
     read_role = "board"
     write_role = "board"
 
     def get(self, request):
+        activity = [
+            {
+                "module": entry.module,
+                "action": entry.action,
+                "description": entry.description,
+                "timestamp": entry.timestamp,
+                "reference_id": entry.reference_id,
+            }
+            for entry in ActivityLog.objects.select_related("user").order_by("-timestamp")[:8]
+        ]
+        return Response({"snapshot": snapshot(), "activity": activity})
 
-        # =====================================================
-        # SALES
-        # =====================================================
 
-        active_orders = SalesOrderLine.objects.filter(
-            fulfilled_quantity__lt=F("quantity")
-        ).count()
+class DashboardAnalyticsAPIView(APIView):
+    """GET /api/dashboard/analytics/?range=30d|90d|12m|fy (board and admin)."""
 
-        # =====================================================
-        # PRODUCTION
-        # =====================================================
+    permission_classes = [RoleAccess]
+    read_role = "board"
+    write_role = "board"
 
-        production_running = Production.objects.count()
-
-        # =====================================================
-        # DISPATCH
-        # =====================================================
-
-        dispatch_pending = SalesOrderLine.objects.filter(
-            fulfilled_quantity__lt=F("quantity")
-        ).aggregate(
-            total=Coalesce(
-                Sum("quantity"),
-                0
-            )
-        )["total"]
-
-        # =====================================================
-        # EFFICIENCY (TEMP MOCK)
-        # =====================================================
-
-        efficiency = 98.2
-
-        # =====================================================
-        # ACTIVITY FEED
-        # =====================================================
-
-        recent_activity = ActivityLog.objects.order_by(
-            "-timestamp"
-        )[:8]
-
-        activity_data = []
-
-        for activity in recent_activity:
-
-            activity_data.append({
-                "module": activity.module,
-                "action": activity.action,
-                "description": activity.description,
-                "timestamp": activity.timestamp,
-            })
-
-        # =====================================================
-        # RESPONSE
-        # =====================================================
-
-        return Response({
-
-            "metrics": {
-
-                "active_orders":
-                    active_orders,
-
-                "production_running":
-                    production_running,
-
-                "dispatch_pending":
-                    dispatch_pending,
-
-                "efficiency":
-                    efficiency,
-            },
-
-            "activity":
-                activity_data,
-        })
+    def get(self, request):
+        range_key = request.query_params.get("range", "30d")
+        if range_key not in RANGES:
+            return Response({"detail": f"range must be one of {', '.join(RANGES)}."}, status=400)
+        return Response(build_analytics(range_key))

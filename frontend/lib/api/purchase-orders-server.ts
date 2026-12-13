@@ -1,3 +1,4 @@
+import { authenticatedFetch } from "@/lib/api/server-client"
 import "server-only"
 
 import { cookies }
@@ -36,7 +37,7 @@ getPurchaseOrdersServer() {
 
   const response =
 
-    await fetch(
+    await authenticatedFetch(
 
       `${API_BASE_URL}/api/purchase-orders/`,
 
@@ -91,7 +92,7 @@ getPurchaseOrderServer(
 
   const response =
 
-    await fetch(
+    await authenticatedFetch(
 
       `${API_BASE_URL}/api/purchase-orders/${id}/`,
 

@@ -1,3 +1,4 @@
+import { authenticatedFetch } from "@/lib/api/server-client"
 import "server-only"
 
 import { cookies }
@@ -23,7 +24,7 @@ getStockLedgerServer() {
       .join("; ")
 
   const response =
-    await fetch(
+    await authenticatedFetch(
 
       `${API_BASE_URL}/api/stock-ledger/`,
 

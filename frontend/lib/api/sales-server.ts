@@ -1,3 +1,4 @@
+import { authenticatedFetch } from "@/lib/api/server-client"
 import { cookies }
 from "next/headers"
 
@@ -16,7 +17,7 @@ getSalesOrders() {
     await cookies()
 
   const response =
-    await fetch(
+    await authenticatedFetch(
 
       `${API_BASE_URL}/api/sales-orders/`,
 
@@ -66,7 +67,7 @@ getSalesOrder(
     await cookies()
 
   const response =
-    await fetch(
+    await authenticatedFetch(
 
       `${API_BASE_URL}/api/sales-orders/${id}/`,
 
@@ -112,7 +113,7 @@ getDispatchPreview(
     await cookies()
 
   const response =
-    await fetch(
+    await authenticatedFetch(
 
       `${API_BASE_URL}/api/sales-orders/${id}/dispatch-preview/`,
 
@@ -158,7 +159,7 @@ getSalesOrderOverview(
     await cookies()
 
   const response =
-    await fetch(
+    await authenticatedFetch(
 
       `${API_BASE_URL}/api/sales-orders/${id}/overview/`,
 

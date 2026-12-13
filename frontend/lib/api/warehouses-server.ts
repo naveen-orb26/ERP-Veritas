@@ -1,3 +1,4 @@
+import { authenticatedFetch } from "@/lib/api/server-client"
 import "server-only"
 
 import { cookies }
@@ -29,7 +30,7 @@ getWarehousesServer() {
       .join("; ")
 
   const response =
-    await fetch(
+    await authenticatedFetch(
 
       `${API_BASE_URL}/api/warehouses/`,
 

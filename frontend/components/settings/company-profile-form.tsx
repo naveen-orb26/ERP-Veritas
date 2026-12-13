@@ -27,6 +27,12 @@ const FIELDS: { key: keyof CompanyProfile; label: string; area?: boolean; hint?:
     hint: "Invoices due within this many days show a reminder; overdue ones always do.",
     numeric: true,
   },
+  {
+    key: "financial_year_start_month",
+    label: "Financial year starts (month 1-12)",
+    hint: "4 = April. Used by the dashboard's financial year view.",
+    numeric: true,
+  },
   { key: "billing_address", label: "Billing address", area: true, hint: "Default on new purchase orders." },
   { key: "shipping_address", label: "Delivery address", area: true, hint: "Default on new purchase orders." },
 ]

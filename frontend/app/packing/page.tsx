@@ -1,3 +1,4 @@
+import { unstable_rethrow } from "next/navigation"
 import Link from "next/link"
 import { getPackets } from "@/lib/api/packets-server"
 import { getInspections } from "@/lib/api/inspection-server"
@@ -13,12 +14,14 @@ export default async function PackingHubPage() {
   try {
     packets = await getPackets()
   } catch (e) {
+    unstable_rethrow(e)
     console.error("Failed to load packets:", e)
   }
 
   try {
     inspections = await getInspections()
   } catch (e) {
+    unstable_rethrow(e)
     console.error("Failed to load inspections:", e)
   }
 

@@ -1,3 +1,4 @@
+import { authenticatedFetch } from "@/lib/api/server-client"
 
 import "server-only"
 
@@ -30,7 +31,7 @@ getRawMaterialInventoryServer() {
       .join("; ")
 
   const response =
-    await fetch(
+    await authenticatedFetch(
 
       `${API_BASE_URL}/api/raw-material-inventory/`,
 
@@ -78,7 +79,7 @@ getRawMaterialInventoryDetailServer(
       .join("; ")
 
   const response =
-    await fetch(
+    await authenticatedFetch(
 
       `${API_BASE_URL}/api/raw-material-inventory/${id}/`,
 

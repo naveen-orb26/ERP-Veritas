@@ -19,6 +19,8 @@ export interface CompanyProfile {
   email: string
   /** Days before an invoice falls due that a payment reminder opens. */
   payment_reminder_days: number
+  /** Month (1-12) the financial year starts; dashboard "This financial year". */
+  financial_year_start_month: number
   updated_at: string | null
   updated_by_email: string | null
 }

@@ -1,3 +1,4 @@
+import { authenticatedFetch } from "@/lib/api/server-client"
 import { cookies }
 from "next/headers"
 
@@ -17,7 +18,7 @@ getRawMaterialsServer() {
     await cookies()
 
   const response =
-    await fetch(
+    await authenticatedFetch(
 
       `${API_BASE_URL}/api/raw-materials/`,
 
@@ -58,7 +59,7 @@ getRawMaterial(
     await cookies()
 
   const response =
-    await fetch(
+    await authenticatedFetch(
 
       `${API_BASE_URL}/api/raw-materials/${id}/`,
 

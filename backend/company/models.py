@@ -27,6 +27,10 @@ class CompanyProfile(models.Model):
     phone = models.CharField(max_length=30, blank=True)
     email = models.EmailField(blank=True)
 
+    financial_year_start_month = models.PositiveSmallIntegerField(
+        default=4,
+        help_text="Month the financial year starts (1-12); used by analytics",
+    )
     payment_reminder_days = models.PositiveIntegerField(
         default=7,
         help_text="Remind this many days before an invoice falls due",

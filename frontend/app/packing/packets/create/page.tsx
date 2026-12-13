@@ -1,3 +1,4 @@
+import { unstable_rethrow } from "next/navigation"
 import {
   getInspectionByBatch,
 } from "@/lib/api/inspections-server"
@@ -37,6 +38,7 @@ PacketCreatePage({
   try {
     inspection = await getInspectionByBatch(params.batch)
   } catch (err: any) {
+    unstable_rethrow(err)
     return (
       <div className="mx-auto max-w-2xl p-8 text-center text-white">
         <h1 className="mb-4 text-3xl font-bold text-red-400">Inspection Record Not Found</h1>

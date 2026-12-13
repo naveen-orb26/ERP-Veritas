@@ -1,3 +1,4 @@
+import { authenticatedFetch } from "@/lib/api/server-client"
 import { cookies }
 from "next/headers"
 
@@ -17,7 +18,7 @@ getVendors() {
     await cookies()
 
   const response =
-    await fetch(
+    await authenticatedFetch(
 
       `${API_BASE_URL}/api/vendors/`,
 
@@ -57,7 +58,7 @@ getVendor(
     await cookies()
 
   const response =
-    await fetch(
+    await authenticatedFetch(
 
       `${API_BASE_URL}/api/vendors/${id}/`,
 

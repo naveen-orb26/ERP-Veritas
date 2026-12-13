@@ -1,3 +1,4 @@
+import { unstable_rethrow } from "next/navigation"
 import JobCardForm
 from "@/components/production/job-card-form"
 
@@ -47,6 +48,7 @@ CreateJobCardPage({
   try {
     request = await getProductionRequest(productionRequest)
   } catch (err: any) {
+    unstable_rethrow(err)
     return (
       <div className="mx-auto max-w-2xl p-8 text-center text-white">
         <h1 className="mb-4 text-3xl font-bold text-red-400">Production Request Not Found</h1>

@@ -1,3 +1,4 @@
+import { authenticatedFetch } from "@/lib/api/server-client"
 import "server-only"
 
 import { cookies }
@@ -29,7 +30,7 @@ getGRNsServer() {
       .join("; ")
 
   const response =
-    await fetch(
+    await authenticatedFetch(
 
       `${API_BASE_URL}/api/grns/`,
 
@@ -77,7 +78,7 @@ getGRNServer(
       .join("; ")
 
   const response =
-    await fetch(
+    await authenticatedFetch(
 
       `${API_BASE_URL}/api/grns/${id}/`,
 

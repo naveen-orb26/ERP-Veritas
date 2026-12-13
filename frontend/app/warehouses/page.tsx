@@ -1,3 +1,4 @@
+import { unstable_rethrow } from "next/navigation"
 import Link from "next/link"
 import { getWarehousesServer } from "@/lib/api/warehouses-server"
 import { Warehouse as WarehouseIcon, Building2, Package, CheckCircle2, XCircle } from "lucide-react"
@@ -10,6 +11,7 @@ export default async function WarehousesPage() {
   try {
     warehouses = await getWarehousesServer()
   } catch (e) {
+    unstable_rethrow(e)
     console.error("Failed to load warehouses:", e)
   }
 

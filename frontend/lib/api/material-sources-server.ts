@@ -1,3 +1,4 @@
+import { authenticatedFetch } from "@/lib/api/server-client"
 import "server-only"
 
 import { cookies }
@@ -29,7 +30,7 @@ getMaterialSourcesServer() {
       .join("; ")
 
   const response =
-    await fetch(
+    await authenticatedFetch(
 
       `${API_BASE_URL}/api/material-sources/`,
 
@@ -77,7 +78,7 @@ getMaterialSourceServer(
       .join("; ")
 console.log(cookieHeader)
   const response =
-    await fetch(
+    await authenticatedFetch(
 
       `${API_BASE_URL}/api/material-sources/${id}/`,
 

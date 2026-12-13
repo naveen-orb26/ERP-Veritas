@@ -11,12 +11,17 @@ class CompanyProfileSerializer(serializers.ModelSerializer):
 
     updated_by_email = serializers.EmailField(source="updated_by.email", read_only=True, default=None)
 
+    def validate_financial_year_start_month(self, value):
+        if not 1 <= value <= 12:
+            raise serializers.ValidationError("Enter a month from 1 to 12.")
+        return value
+
     class Meta:
         model = CompanyProfile
         fields = [
             "legal_name", "trade_name", "gstin", "pan_number", "state", "state_code",
             "billing_address", "shipping_address", "phone", "email",
-            "payment_reminder_days", "updated_at", "updated_by_email",
+            "payment_reminder_days", "financial_year_start_month", "updated_at", "updated_by_email",
         ]
         read_only_fields = ["updated_at", "updated_by_email"]
 
