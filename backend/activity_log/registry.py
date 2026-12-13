@@ -33,6 +33,7 @@ MODULES = {
     "FinishedStockPacketViewSet": ("FinishedStock", "Finished stock packet"),
     "StockReworkOperationViewSet": ("StockRework", "Stock rework"),
     "DispatchViewSet": ("Dispatch", "Dispatch"),
+    "CompanyProfileView": ("CompanyProfile", "Company profile"),
 }
 
 # Views whose writes are logged elsewhere (services or explicit calls).
@@ -57,6 +58,11 @@ ACTIONS = {
     "update": ("UPDATE", "updated"),
     "partial_update": ("UPDATE", "updated"),
     "destroy": ("DELETE", "deleted"),
+    # plain APIViews (no viewset action): the HTTP method
+    "put": ("UPDATE", "updated"),
+    "patch": ("UPDATE", "updated"),
+    "post": ("CREATE", "created"),
+    "delete": ("DELETE", "deleted"),
     # sales
     "confirm": ("APPROVE", "confirmed"),
     "hold": ("STATUS_CHANGE", "put on hold"),

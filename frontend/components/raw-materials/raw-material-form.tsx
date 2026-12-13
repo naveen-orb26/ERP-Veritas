@@ -53,13 +53,18 @@ RawMaterialForm({
         rawMaterial?.base_unit
         || "KG",
 
+      // Minimum stock and MOQ must be entered for every new material.
       minimum_quantity:
         rawMaterial?.minimum_quantity
-        || 0,
+        ?? "",
 
       reorder_quantity:
         rawMaterial?.reorder_quantity
-        || 0,
+        ?? "",
+
+      kg_per_litre:
+        rawMaterial?.kg_per_litre
+        ?? "",
 
       description:
         rawMaterial?.description || "",
@@ -94,6 +99,15 @@ RawMaterialForm({
 
     setError("")
 
+    // Empty optional factor is sent as null, not "".
+    const payload = {
+      ...formData,
+      kg_per_litre:
+        formData.kg_per_litre === ""
+          ? null
+          : formData.kg_per_litre,
+    }
+
     try {
 
       if (rawMaterial) {
@@ -102,13 +116,13 @@ RawMaterialForm({
 
         rawMaterial.id,
 
-        formData
+        payload
       )
 
     } else {
 
       await createRawMaterial(
-        formData
+        payload
       )
     }
 
@@ -467,22 +481,21 @@ RawMaterialForm({
               font-medium
             "
           >
-            Minimum Quantity Alert
+            Minimum Stock *
           </label>
 
           <input
             type="number"
             min="0"
             step="0.0001"
+            required
             value={
               formData.minimum_quantity
             }
             onChange={(e) =>
               handleChange(
                 "minimum_quantity",
-                Number(
-                  e.target.value
-                )
+                e.target.value
               )
             }
             className="
@@ -516,22 +529,21 @@ RawMaterialForm({
               font-medium
             "
           >
-            Suggested Reorder Quantity
+            MOQ (Order Quantity) *
           </label>
 
           <input
             type="number"
-            min="0"
+            min="0.0001"
             step="0.0001"
+            required
             value={
               formData.reorder_quantity
             }
             onChange={(e) =>
               handleChange(
                 "reorder_quantity",
-                Number(
-                  e.target.value
-                )
+                e.target.value
               )
             }
             className="
@@ -550,6 +562,62 @@ RawMaterialForm({
               dark:bg-zinc-950
             "
           />
+
+        </div>
+
+        <p className="text-xs text-zinc-500 md:col-span-2">
+          An alert opens when total store stock falls to or below the minimum stock; the MOQ is the quantity suggested for reordering. Both are in the base unit and can be changed anytime.
+        </p>
+
+        <div
+          className="
+            space-y-2
+          "
+        >
+
+          <label
+            className="
+              text-sm
+              font-medium
+            "
+          >
+            KG per Litre (optional)
+          </label>
+
+          <input
+            type="number"
+            min="0"
+            step="0.0001"
+            placeholder="e.g. 1.15"
+            value={
+              formData.kg_per_litre
+            }
+            onChange={(e) =>
+              handleChange(
+                "kg_per_litre",
+                e.target.value
+              )
+            }
+            className="
+              w-full
+              rounded-xl
+              border
+              border-zinc-300
+              bg-white
+              px-4
+              py-3
+              text-sm
+              outline-none
+              transition
+              focus:border-zinc-500
+              dark:border-zinc-800
+              dark:bg-zinc-950
+            "
+          />
+
+          <p className="text-xs text-zinc-500">
+            Needed only when a recipe measures this material by volume but it is stocked by weight, or the reverse.
+          </p>
 
         </div>
 

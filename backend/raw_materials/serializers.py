@@ -1,3 +1,4 @@
+from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
 from .models import (
@@ -84,6 +85,25 @@ class RawMaterialCreateUpdateSerializer(
 
             "updated_at",
         ]
+
+        # Minimum stock and MOQ must be entered on every new raw material.
+        extra_kwargs = {
+            "minimum_quantity": {"required": True},
+            "reorder_quantity": {"required": True},
+        }
+
+    def validate(self, attrs):
+        """Run the model's own rules (DRF does not call Model.clean)."""
+        instance = RawMaterial(**{
+            **({f.name: getattr(self.instance, f.name) for f in RawMaterial._meta.concrete_fields}
+               if self.instance else {}),
+            **attrs,
+        })
+        try:
+            instance.clean()
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError({"detail": exc.messages})
+        return attrs
 
 
 # =====================================================

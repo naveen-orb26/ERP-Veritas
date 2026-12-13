@@ -335,7 +335,7 @@ RawMaterialDetailPage({
                   text-zinc-500
                 "
               >
-                Minimum Quantity
+                Minimum Stock
               </p>
 
               <p
@@ -363,7 +363,7 @@ RawMaterialDetailPage({
                   text-zinc-500
                 "
               >
-                Suggested Reorder Quantity
+                MOQ (Order Quantity)
               </p>
 
               <p

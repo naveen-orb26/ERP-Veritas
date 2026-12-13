@@ -19,6 +19,8 @@ import {
 
 } from "@/lib/api/warehouses-server"
 
+import { getCompanyProfile } from "@/lib/api/company-server"
+
 
 export default async function
 CreatePurchaseOrderPage() {
@@ -31,6 +33,8 @@ CreatePurchaseOrderPage() {
 
     warehouses,
 
+    company,
+
   ] = await Promise.all([
 
     getVendors(),
@@ -38,6 +42,8 @@ CreatePurchaseOrderPage() {
     getMaterialSourcesServer(),
 
     getWarehousesServer(),
+
+    getCompanyProfile(),
   ])
 
   return (
@@ -55,6 +61,8 @@ CreatePurchaseOrderPage() {
         materialSources={
           materialSources
         }
+
+        company={company}
 
         warehouses={
           warehouses

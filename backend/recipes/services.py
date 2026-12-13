@@ -1,6 +1,9 @@
+from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework.exceptions import (
     ValidationError
 )
+
+from raw_materials.units import conversion_factor, normalise_unit
 
 
 # =====================================================
@@ -85,3 +88,27 @@ def validate_recipe(recipe):
                 f"Unit is required for "
                 f"{item.raw_material.material_name}"
             )
+        # ======================================
+        # UNIT MUST CONVERT TO THE STOCK UNIT
+        # ======================================
+        # Store issues are made in the raw material's base unit, so the
+        # recipe unit must be known and convertible (weight <-> volume
+        # needs 'KG per litre' in the raw material master).
+
+        try:
+
+            code = normalise_unit(item.unit)
+
+            conversion_factor(code, item.raw_material.base_unit, item.raw_material)
+
+        except DjangoValidationError as exc:
+
+            raise ValidationError(
+                f"{item.raw_material.material_name}: {' '.join(exc.messages)}"
+            )
+
+        if code != item.unit:
+
+            item.unit = code
+
+            item.save(update_fields=["unit"])

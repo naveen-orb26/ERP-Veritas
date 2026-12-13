@@ -25,6 +25,7 @@ import {
   LucideIcon,
   Wrench,
   History,
+  Settings,
 } from "lucide-react"
 
 import { useUI } from "@/providers/ui-provider"
@@ -55,6 +56,11 @@ export const navigationGroups: NavGroup[] = [
         title: "Activity Log",
         href: "/activity",
         icon: History,
+      },
+      {
+        title: "Company",
+        href: "/settings/company",
+        icon: Settings,
       },
     ],
   },

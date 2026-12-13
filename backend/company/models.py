@@ -1,0 +1,52 @@
+"""
+Company master: the one place the ERP reads the company's own identity
+(state for GST split, GSTIN, default PO addresses). Nothing about the
+company is hardcoded elsewhere.
+"""
+
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.db import models
+
+
+class CompanyProfile(models.Model):
+
+    SINGLETON_ID = 1
+
+    legal_name = models.CharField(max_length=255, blank=True)
+    trade_name = models.CharField(max_length=255, blank=True)
+    gstin = models.CharField(max_length=15, blank=True)
+    pan_number = models.CharField(max_length=10, blank=True)
+    state = models.CharField(
+        max_length=100,
+        help_text="Company state; decides CGST+SGST (same state) vs IGST.",
+    )
+    state_code = models.CharField(max_length=2, blank=True, help_text="GST state code, e.g. 29")
+    billing_address = models.TextField(blank=True, help_text="Default billing address on purchase orders")
+    shipping_address = models.TextField(blank=True, help_text="Default delivery address on purchase orders")
+    phone = models.CharField(max_length=30, blank=True)
+    email = models.EmailField(blank=True)
+
+    updated_at = models.DateTimeField(auto_now=True)
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+
+    class Meta:
+        verbose_name = "Company profile"
+
+    def save(self, *args, **kwargs):
+        self.pk = self.SINGLETON_ID
+        self.state = (self.state or "").strip()
+        self.gstin = (self.gstin or "").strip().upper()
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("The company profile cannot be deleted.")
+
+    @classmethod
+    def current(cls):
+        return cls.objects.filter(pk=cls.SINGLETON_ID).first()
+
+    def __str__(self):
+        return self.legal_name or self.trade_name or "Company profile"

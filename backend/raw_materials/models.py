@@ -76,7 +76,11 @@ class RawMaterial(models.Model):
         choices=UNIT_CHOICES
     )
 
+    # Minimum stock: an alert opens when total store stock of this
+    # material falls to or below it.
     minimum_quantity = models.DecimalField(
+
+        "minimum stock",
 
         max_digits=18,
 
@@ -85,13 +89,33 @@ class RawMaterial(models.Model):
         default=0
     )
 
+    # MOQ: the quantity to order when restocking (shown on alerts).
     reorder_quantity = models.DecimalField(
+
+        "MOQ (order quantity)",
 
         max_digits=18,
 
         decimal_places=4,
 
         default=0
+    )
+
+    kg_per_litre = models.DecimalField(
+
+        max_digits=12,
+
+        decimal_places=4,
+
+        null=True,
+
+        blank=True,
+
+        help_text=(
+            "Weight of one litre in KG. Needed only when a recipe "
+            "uses a volume unit for a weight-stocked material, "
+            "or the reverse."
+        ),
     )
 
 
@@ -133,18 +157,23 @@ class RawMaterial(models.Model):
                 "cannot be negative."
             )
 
-        if (
+        # MOQ (reorder_quantity) is the quantity ordered when restocking;
+        # it may be smaller or larger than the minimum stock level.
 
-            self.reorder_quantity
-            <
-            self.minimum_quantity
-        ):
+        if self.reorder_quantity <= 0:
 
             raise ValidationError(
 
-                "Reorder quantity "
-                "cannot be less than "
-                "minimum quantity."
+                "MOQ (order quantity) "
+                "must be greater than zero."
+            )
+
+        if self.kg_per_litre is not None and self.kg_per_litre <= 0:
+
+            raise ValidationError(
+
+                "KG per litre must be "
+                "greater than zero."
             )
 
         duplicate_identity = (

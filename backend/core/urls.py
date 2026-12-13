@@ -95,6 +95,7 @@ from sampling.views import (
 from activity_log.views import (
     ActivityLogViewSet,
 )
+from company.views import CompanyProfileView
 
 
 router = DefaultRouter()
@@ -264,6 +265,7 @@ router.register(
 # =====================================================
 
 urlpatterns = [
+    path("api/company-profile/", CompanyProfileView.as_view(), name="company-profile"),
 
     path(
         "admin/",

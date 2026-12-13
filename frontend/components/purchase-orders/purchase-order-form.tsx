@@ -45,6 +45,13 @@ type PurchaseOrderFormProps = {
   materialSources: any[]
 
   warehouses: any[]
+
+  // Defaults for a new PO come from the company master.
+  company?: {
+    gstin: string
+    billing_address: string
+    shipping_address: string
+  }
 }
 
 
@@ -58,6 +65,8 @@ PurchaseOrderForm({
   materialSources,
 
   warehouses,
+
+  company,
 }: PurchaseOrderFormProps) {
 
   const router =
@@ -83,13 +92,13 @@ PurchaseOrderForm({
         purchaseOrder?.vendor_pr_number || "",
 
       billing_address:
-        purchaseOrder?.billing_address || "",
+        purchaseOrder?.billing_address || company?.billing_address || "",
 
       shipping_address:
-        purchaseOrder?.shipping_address || "",
+        purchaseOrder?.shipping_address || company?.shipping_address || "",
 
       company_gstin:
-        purchaseOrder?.company_gstin || "",
+        purchaseOrder?.company_gstin || company?.gstin || "",
 
       vendor_gstin:
         purchaseOrder?.vendor_gstin || "",
