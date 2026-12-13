@@ -71,7 +71,7 @@ getMaterialSource(
 
 export async function
 createMaterialSource(
-  data: any
+  data: unknown
 ) {
 
   const response =
@@ -125,7 +125,7 @@ updateMaterialSource(
 
   id: string,
 
-  data: any
+  data: unknown
 ) {
 
   const response =

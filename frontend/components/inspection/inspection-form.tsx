@@ -1,4 +1,5 @@
 "use client"
+import type { ReactNode } from "react"
 
 import { errorMessage } from "@/lib/error-message"
 
@@ -527,7 +528,7 @@ function Metric({
   value,
 }: {
   label: string
-  value: any
+  value: ReactNode
 }) {
 
   return (

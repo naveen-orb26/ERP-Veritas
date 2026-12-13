@@ -7,7 +7,7 @@ const API_BASE_URL =
 
 export async function
 createJobCard(
-  payload: any
+  payload: unknown
 ) {
 
   const response =

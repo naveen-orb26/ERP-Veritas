@@ -1,3 +1,4 @@
+import type { ProductDetailSerializer } from "@/lib/api/generated-types"
 import Link from "next/link"
 
 const API_BASE_URL =
@@ -9,7 +10,7 @@ ProductDetailView({
 
   product,
 
-}: any) {
+}: { product: ProductDetailSerializer }) {
 
   return (
 

@@ -43,7 +43,7 @@ export interface PacketDetail {
   originating_sales_order_line?: number | null
   originating_job_card?: number | null
   originating_batch?: number | null
-  label_data?: any
+  label_data?: unknown
   qr_code_svg?: string | null
   remarks?: string | null
   created_at?: string

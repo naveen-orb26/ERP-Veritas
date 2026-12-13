@@ -1,4 +1,5 @@
 "use client"
+import type { VendorSerializer } from "@/lib/api/generated-types"
 
 import { errorMessage } from "@/lib/error-message"
 
@@ -141,7 +142,7 @@ VendorForm({
 
     field: string,
 
-    value: any
+    value: string | number | boolean
   ) {
 
     setFormData({
@@ -158,7 +159,7 @@ VendorForm({
 
     field: string,
 
-    value: any
+    value: string | number | boolean
   ) {
 
     const updatedContacts = [

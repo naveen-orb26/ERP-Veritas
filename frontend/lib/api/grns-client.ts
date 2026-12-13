@@ -131,7 +131,7 @@ getGRN(
 
 export async function
 createGRN(
-  data: any
+  data: unknown
 ) {
 
   const response =
@@ -185,7 +185,7 @@ updateGRN(
 
   id: string,
 
-  data: any
+  data: unknown
 ) {
 
   const response =

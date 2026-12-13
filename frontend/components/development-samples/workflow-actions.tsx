@@ -1,4 +1,5 @@
 "use client"
+import type { DevelopmentSampleDetailSerializer } from "@/lib/api/generated-types"
 
 import { useState }
 from "react"
@@ -20,7 +21,7 @@ WorkflowActions({
 
   sample,
 }: {
-  sample: any
+  sample: DevelopmentSampleDetailSerializer
 }) {
 
   const router =

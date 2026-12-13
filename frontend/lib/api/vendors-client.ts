@@ -9,7 +9,7 @@ const API_BASE_URL =
 
 export async function
 createVendor(
-  data: any
+  data: unknown
 ) {
 
   const response =
@@ -63,7 +63,7 @@ updateVendor(
 
   id: string,
 
-  data: any
+  data: unknown
 ) {
 
   const response =

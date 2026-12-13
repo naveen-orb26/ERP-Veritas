@@ -1,4 +1,5 @@
 "use client"
+import type { FieldErrors } from "@/lib/form-errors"
 
 import { useMemo }
 from "react"
@@ -26,7 +27,7 @@ DevelopmentSampleCreateForm() {
     useState(false)
 
   const [errors, setErrors] =
-    useState<any>({})
+    useState<FieldErrors>({})
 
   const [formData, setFormData] =
     useState({
@@ -78,7 +79,7 @@ DevelopmentSampleCreateForm() {
 
     e.preventDefault()
 
-    const validationErrors: any = {}
+    const validationErrors: FieldErrors = {}
 
     if (!formData.mid_code) {
 

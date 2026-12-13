@@ -40,7 +40,7 @@ getRecipeBySample(
 
 export async function
 createRecipe(
-  data: any
+  data: unknown
 ) {
 
   const response =
@@ -89,7 +89,7 @@ updateRecipe(
 
   id: string,
 
-  data: any
+  data: unknown
 ) {
 
   const response =

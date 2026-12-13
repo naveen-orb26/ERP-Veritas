@@ -10,7 +10,7 @@ const API_BASE_URL =
 
 export async function
 createPurchaseOrder(
-  data: any
+  data: unknown
 ) {
 
   const response =
@@ -62,7 +62,7 @@ updatePurchaseOrder(
 
   id: string,
 
-  data: any
+  data: unknown
 ) {
 
   const response =

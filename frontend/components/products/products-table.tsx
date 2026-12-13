@@ -1,4 +1,5 @@
 "use client"
+import type { ProductListSerializer } from "@/lib/api/generated-types"
 
 import Link from "next/link"
 
@@ -11,7 +12,7 @@ ProductsTable({
 
   products,
 
-}: any) {
+}: { products: ProductListSerializer[] }) {
 
   const [
     selectedImage,
@@ -147,13 +148,13 @@ ProductsTable({
               products
 
                 .filter(
-                  (product: any) =>
+                  (product) =>
                     product.is_active
                 )
 
                 .map(
                   (
-                    product: any
+                    product
                   ) => (
 
                     <tr

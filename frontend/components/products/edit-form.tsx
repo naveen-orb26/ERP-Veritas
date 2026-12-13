@@ -1,4 +1,5 @@
 "use client"
+import type { FieldErrors } from "@/lib/form-errors"
 
 import {
   useRouter,
@@ -34,7 +35,7 @@ EditProductForm({
 
     setErrors
 
-  ] = useState<any>({})
+  ] = useState<FieldErrors>({})
 
   const [
     imagePreview,
@@ -135,8 +136,7 @@ EditProductForm({
 
     setErrors({})
 
-    const validationErrors:
-      any = {}
+    const validationErrors: FieldErrors = {}
 
     if (
       !formData

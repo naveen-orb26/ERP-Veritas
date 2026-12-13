@@ -1,10 +1,11 @@
+import type { ReactNode } from "react"
 function Row({
   label,
   value,
   color = "text-white",
 }: {
   label: string
-  value: any
+  value: ReactNode
   color?: string
 }) {
 

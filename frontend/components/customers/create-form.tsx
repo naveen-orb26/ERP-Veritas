@@ -1,4 +1,5 @@
   "use client"
+import type { FieldErrors } from "@/lib/form-errors"
 
 import CreditDaysField, { creditDaysPayload } from "@/components/customers/credit-days-field"
 
@@ -22,7 +23,7 @@ import CreditDaysField, { creditDaysPayload } from "@/components/customers/credi
     const [
       errors,
       setErrors,
-    ] = useState<any>({})
+    ] = useState<FieldErrors>({})
 
     const [
       formData,
@@ -60,7 +61,7 @@ import CreditDaysField, { creditDaysPayload } from "@/components/customers/credi
 
       setErrors({})
 
-      const validationErrors: any = {}
+      const validationErrors: FieldErrors = {}
 
       if (!formData.customer_code?.trim()) {
 

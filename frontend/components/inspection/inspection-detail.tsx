@@ -1,3 +1,4 @@
+import type { InspectionDetailSerializer } from "@/lib/api/generated-types"
 import InspectionHeader from "./inspection-header"
 
 import OrderProductCard from "../production/tracking/batch/order-product-card"

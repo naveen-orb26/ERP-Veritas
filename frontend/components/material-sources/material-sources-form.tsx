@@ -1,4 +1,5 @@
 "use client"
+import type { MaterialSourceSerializer, RawMaterialListSerializer, VendorSerializer } from "@/lib/api/generated-types"
 
 import { errorMessage } from "@/lib/error-message"
 
@@ -21,9 +22,9 @@ type MaterialSourceFormProps = {
 
   materialSource?: any
 
-  rawMaterials: any[]
+  rawMaterials: RawMaterialListSerializer[]
 
-  vendors: any[]
+  vendors: VendorSerializer[]
 }
 
 
@@ -81,7 +82,7 @@ MaterialSourceForm({
 
     field: string,
 
-    value: any
+    value: string | number | boolean
   ) {
 
     setFormData({
@@ -230,7 +231,7 @@ MaterialSourceForm({
             </option>
 
             {rawMaterials.map(
-              (material: any) => (
+              (material) => (
 
                 <option
 
@@ -302,7 +303,7 @@ MaterialSourceForm({
             </option>
 
             {vendors.map(
-              (vendor: any) => (
+              (vendor) => (
 
                 <option
 

@@ -48,7 +48,7 @@ export async function
 updateProductionRequest(
   id: number | string,
 
-  data: Record<string, any>
+  data: Record<string, unknown>
 ) {
 
   const response =

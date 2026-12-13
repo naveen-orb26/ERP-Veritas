@@ -1,3 +1,4 @@
+import type { InspectionCreateSerializer } from "./generated-types"
 import {
   authenticatedBrowserFetch,
 } from "./browser-client"
@@ -7,8 +8,8 @@ const API_BASE_URL =
 
 export async function
 createInspection(
-  payload: any
-) {
+  payload: unknown
+): Promise<InspectionCreateSerializer> {
 
   const response =
     await authenticatedBrowserFetch(
@@ -30,7 +31,7 @@ createInspection(
     )
 
   const contentType = response.headers.get("content-type")
-  let data: any
+  let data: InspectionCreateSerializer
 
   if (contentType && contentType.includes("application/json")) {
     data = await response.json()
@@ -39,7 +40,8 @@ createInspection(
     if (!response.ok) {
       throw new Error(`Server returned status ${response.status}: ${text.slice(0, 150)}`)
     }
-    return { detail: text }
+    // Without the created record there is nothing to open.
+    throw new Error("Unexpected response from the server: the inspection was not returned.")
   }
 
   if (!response.ok) {

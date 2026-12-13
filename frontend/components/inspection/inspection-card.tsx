@@ -1,4 +1,5 @@
 "use client"
+import type { BatchDetail } from "@/lib/api/production-types"
 
 import Link from "next/link"
 

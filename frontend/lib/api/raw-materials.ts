@@ -8,7 +8,7 @@ const API_BASE_URL =
 
 export async function
 createRawMaterial(
-  data: any
+  data: unknown
 ) {
 
   const response =
@@ -59,7 +59,7 @@ updateRawMaterial(
 
   id: string,
 
-  data: any
+  data: unknown
 ) {
 
   const response =

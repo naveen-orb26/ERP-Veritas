@@ -1,4 +1,5 @@
 "use client"
+import type { BatchStage } from "@/lib/api/production-types"
 
 import { useState, useTransition } from "react"
 
@@ -14,7 +15,7 @@ export default function StageActions({
   stage,
 }: {
   batchId: number
-  stage: any
+  stage: BatchStage
 }) {
 
   const router =

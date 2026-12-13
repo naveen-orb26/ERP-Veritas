@@ -1,4 +1,6 @@
 "use client"
+import type { InspectionDetailSerializer } from "@/lib/api/generated-types"
+import type { ReactNode } from "react"
 
 import { errorMessage } from "@/lib/error-message"
 
@@ -12,7 +14,7 @@ function Metric({
   color = "text-white",
 }: {
   label: string
-  value: any
+  value: ReactNode
   color?: string
 }) {
   return (

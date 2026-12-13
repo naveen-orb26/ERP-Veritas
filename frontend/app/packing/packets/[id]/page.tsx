@@ -1,3 +1,4 @@
+import type { ReactNode } from "react"
 import {
   getPacket,
 } from "@/lib/api/packets-server"
@@ -240,7 +241,7 @@ PacketDetailPage({
 function Metric({
   label,
   value,
-}: any) {
+}: { label: string; value: ReactNode }) {
 
   return (
 
@@ -278,7 +279,7 @@ function Metric({
 function Row({
   label,
   value,
-}: any) {
+}: { label: string; value: ReactNode }) {
 
   return (
 

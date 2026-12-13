@@ -1,4 +1,6 @@
 "use client"
+import type { ProductionRequestSerializer } from "@/lib/api/generated-types"
+import type { ReactNode } from "react"
 
 import { errorMessage } from "@/lib/error-message"
 
@@ -17,7 +19,7 @@ JobCardForm({
   request,
 
 }: {
-  request: any
+  request: ProductionRequestSerializer
 }) {
 
   const router =
@@ -330,7 +332,7 @@ function Info({
 
   label: string
 
-  value: any
+  value: ReactNode
 }) {
 
   return (

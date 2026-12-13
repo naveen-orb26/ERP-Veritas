@@ -1,4 +1,5 @@
 "use client"
+import type { ProductionListSerializer, SalesOrderLineSerializer } from "@/lib/api/generated-types"
 
 import { errorMessage } from "@/lib/error-message"
 

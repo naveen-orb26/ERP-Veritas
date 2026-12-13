@@ -9,7 +9,7 @@ const API_BASE_URL =
 
 export async function
 createDevelopmentSample(
-  data: any
+  data: unknown
 ) {
 
   const response =
@@ -59,7 +59,7 @@ updateDevelopmentSample(
 
   id: string,
 
-  data: any
+  data: unknown
 ) {
 
   const response =

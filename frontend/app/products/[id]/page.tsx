@@ -10,7 +10,7 @@ ProductDetailPage({
 
   params,
 
-}: any) {
+}: { params: Promise<{ id: string }> }) {
 
   const resolvedParams =
     await params

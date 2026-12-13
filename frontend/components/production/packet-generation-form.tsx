@@ -1,4 +1,5 @@
 "use client"
+import type { InspectionDetailSerializer } from "@/lib/api/generated-types"
 
 import {
   useMemo,

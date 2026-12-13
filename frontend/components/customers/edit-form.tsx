@@ -1,4 +1,6 @@
 "use client"
+import type { CustomerDetailSerializer } from "@/lib/api/generated-types"
+import type { FieldErrors } from "@/lib/form-errors"
 
 import CreditDaysField, { creditDaysPayload } from "@/components/customers/credit-days-field"
 
@@ -13,7 +15,7 @@ const API_BASE_URL =
 
 interface Props {
 
-  customer: any
+  customer: CustomerDetailSerializer
 }
 
 export default function
@@ -30,7 +32,7 @@ EditCustomerForm({
 
   const [errors,
     setErrors] =
-      useState<any>({})
+      useState<FieldErrors>({})
 
   const [formData,
     setFormData] =

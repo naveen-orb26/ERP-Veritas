@@ -109,7 +109,7 @@ RecipeEditor({
 
     field: string,
 
-    value: any
+    value: string | number | boolean
   ) {
 
     const updated = [...items]

@@ -1,4 +1,6 @@
 "use client"
+import type { SalesOrderDetailSerializer, SalesOrderLineSerializer } from "@/lib/api/generated-types"
+import type { ReactNode } from "react"
 
 import Link from "next/link"
 import SalesOrderActions from "@/components/sales/sales-order-actions"
@@ -737,7 +739,7 @@ DetailView({
 
                     title:string
 
-                    value:any
+                    value: ReactNode
 
                   }){
 

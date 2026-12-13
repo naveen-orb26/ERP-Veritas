@@ -1,4 +1,5 @@
 "use client"
+import type { RawMaterialDetailSerializer } from "@/lib/api/generated-types"
 
 import { errorMessage } from "@/lib/error-message"
 
@@ -80,7 +81,7 @@ RawMaterialForm({
 
     field: string,
 
-    value: any
+    value: string | number | boolean
   ) {
 
     setFormData({

@@ -1,3 +1,4 @@
+import type { ProductionListSerializer } from "./generated-types"
 const API_BASE_URL =
   process.env
     .NEXT_PUBLIC_API_BASE_URL
@@ -8,7 +9,7 @@ const API_BASE_URL =
 
 export async function
 createSalesOrder(
-  data: any
+  data: unknown
 ) {
 
   const response =
@@ -58,7 +59,7 @@ updateSalesOrder(
 
   id: string,
 
-  data: any
+  data: unknown
 ) {
 
   const response =
@@ -295,7 +296,7 @@ export async function resolveOrderShortage(
 
 export async function getJobCardsForSalesLine(
   orderLineId: string | number
-): Promise<any[]> {
+): Promise<ProductionListSerializer[]> {
   const response = await fetch(
     `${API_BASE_URL}/api/production/?sales_order_line=${orderLineId}`,
     {

@@ -1,4 +1,5 @@
 "use client"
+import type { ReactNode } from "react"
 
 import {
 
@@ -97,7 +98,7 @@ function InfoCard({
 
   label:string
 
-  value:any
+  value: ReactNode
 
 }){
 
@@ -289,7 +290,7 @@ EditForm({
 
     field:keyof Line,
 
-    value:any
+    value: Line[keyof Line]
 
 ){
 

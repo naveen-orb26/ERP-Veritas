@@ -1,3 +1,4 @@
+import type { ReactNode } from "react"
 import StatusBadge from "@/components/common/status-badge"
 
 type Props = {
@@ -9,7 +10,7 @@ function Row({
   value,
 }: {
   label: string
-  value: any
+  value: ReactNode
 }) {
   return (
     <div

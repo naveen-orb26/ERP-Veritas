@@ -1,4 +1,6 @@
 "use client"
+import type { DevelopmentSampleDetailSerializer } from "@/lib/api/generated-types"
+import type { FieldErrors } from "@/lib/form-errors"
 
 import { useMemo }
 from "react"
@@ -21,7 +23,7 @@ DevelopmentSampleEditForm({
 
   sample,
 }: {
-  sample: any
+  sample: DevelopmentSampleDetailSerializer
 }) {
 
   const router =
@@ -31,7 +33,7 @@ DevelopmentSampleEditForm({
     useState(false)
 
   const [errors, setErrors] =
-    useState<any>({})
+    useState<FieldErrors>({})
 
   const [formData, setFormData] =
     useState({
@@ -94,7 +96,7 @@ DevelopmentSampleEditForm({
 
     e.preventDefault()
 
-    const validationErrors: any = {}
+    const validationErrors: FieldErrors = {}
 
     if (!formData.mid_code) {
 
