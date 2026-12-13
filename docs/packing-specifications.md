@@ -1,5 +1,16 @@
 # Veritas Trims — Product Packing Specifications Table
 
+> **How this maps to the system** (checked against the code, 13 Dec 2026):
+> - The standard packet size is the product's **`default_units_per_packet`** in the Product Master, in the product's
+>   base unit. Packet generation fills packets to that size; only the last packet of an inspection may be smaller
+>   (`is_partial_packet`).
+> - **Base units** the system accepts: `PCS`, `GROSS`, `METER`, `ROLL`, `SET`. "Units per base unit" is the
+>   product's `units_per_base_unit` (144 per gross is the usual convention, never hardcoded).
+> - **Mid code** is the family code on the development sample (in use today: `BTN`, `TPS`). `BTN` also selects the
+>   button production routing.
+> - Once the business team fills in the blanks below, enter each value on the matching products in the Product
+>   Master; the table itself is a reference, the system reads the Product Master.
+
 > **Instructions for Veritas Trims Team**:
 > Please review and fill in the standard packing limits below (`Standard Units Per Packet/Roll`).
 > - **Packaging Rule**: Irrespective of the order quantity, every packet/roll must contain the specified standard amount.

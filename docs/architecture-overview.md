@@ -1,314 +1,112 @@
-# ⭐ **2️⃣ Architecture Overview**
+# Architecture overview
 
-This document explains **how the system is structured**, how backend, frontend, database, storage, and network interact.
-It is conceptual architecture — not implementation-level code.
+How ERP-Veritas is built, as of 13 Dec 2026. Business rules and owner decisions live in
+[`../CLAUDE.md`](../CLAUDE.md); the data model in [erp-schema.md](erp-schema.md) and
+[er-diagrams.md](er-diagrams.md); every endpoint in [api-contracts.md](api-contracts.md).
 
----
+## 1. Shape of the system
 
-# 📄 **ERP-Veritas – Architecture Overview**
-
-ERP-Veritas is a modular ERP system designed for manufacturing units producing apparel trims and accessories.
-
-The architecture supports:
-
-* Local development
-* LAN/Wi-Fi deployment
-* Future cloud migration (AWS-ready)
-* Future mobile app integration
-
-The design emphasizes modularity, clean separation of concerns, and long-term maintainability.
-
----
-
-# 1. High-Level Architecture Diagram (Text Version)
-
-```
-                        ┌──────────────────────────┐
-                        │        Frontend          │
-                        │      (React Web App)     │
-                        └──────────────▲───────────┘
-                                       │ HTTPS / REST API
-                                       │
-                        ┌──────────────┴───────────┐
-                        │         Backend          │
-                        │   Django + DRF (API)     │
-                        │                          │
-                        │   Modular ERP Services   │
-                        └──────────────▲───────────┘
-                                       │
-                     ┌─────────────────┴─────────────────┐
-                     │          PostgreSQL DB             │
-                     │   Central Relational Database      │
-                     └─────────────────▲─────────────────┘
-                                       │
-                          ┌────────────┴────────────┐
-                          │      File Storage       │
-                          │   (Local → S3 Ready)    │
-                          └─────────────────────────┘
+```mermaid
+flowchart LR
+    U[Browser] -->|pages| N[Next.js 16 frontend<br/>App Router, React 19]
+    N -->|server components:<br/>authenticatedFetch| A[Django REST API<br/>/api/...]
+    U -->|client components:<br/>fetch with credentials| A
+    A --> D[(SQLite now<br/>PostgreSQL later)]
+    A --> M[media/<br/>product images]
+    T[Tally] -. invoice numbers and<br/>payments keyed by hand .- U
 ```
 
----
+- **Backend**: Django 6 + Django REST Framework, one Django app per business area, all business rules on the
+  server. SQLite for local development; the code is kept database-agnostic for PostgreSQL (decision D13).
+- **Frontend**: Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4. Server components fetch with the
+  user's cookie; client components call the API from the browser. The frontend shows backend values and never
+  re-implements business rules.
+- **Tally** is the system of record for invoices and payments (D1, D11). The ERP prepares invoice drafts; a person
+  keys them into Tally and records the Tally number back. There is no automatic Tally link.
 
-# 2. Layered System Structure
+## 2. Backend apps
 
-ERP-Veritas follows a layered architecture for clarity and scalability.
+| Area | Apps | Responsibility |
+|---|---|---|
+| Access | `users`, `authentication`, `core` | Users and roles, sign-in (JWT cookies, failed-attempt limit), role permissions, price-hiding renderer, shared settings |
+| Masters | `company`, `customers`, `product_master`, `vendors`, `raw_materials` | Company profile, customers (incl. credit days), products (SR numbers), vendors, raw materials and their sources (SM codes) |
+| Development | `sampling`, `recipes` | Development samples and their raw-material recipes |
+| Sales | `sales` | Sales orders and lines: the commercial source of truth (targets, surplus/shortage decisions, fulfilment) |
+| Production | `production` | Production requests, job cards, batches and stages, job card materials (scaling, store issue/return) |
+| Quality and packing | `packing` | Inspection, rejection → scrap, packets |
+| Finished stock | `finished_stock` | Stock packets, allocation to orders, reserved-stock packing, rework |
+| Dispatch | `dispatch` | Prepare → confirm → deliver, partial and multiple dispatches |
+| Invoicing | `invoicing` | Tally invoice drafts, due dates, paid/unpaid marking (P1-B1 payment records exist but are unused) |
+| Purchasing and stores | `purchases`, `grn`, `inventory` | Purchase orders, goods receipts, stores and the raw-material stock ledger |
+| Monitoring | `alerts`, `activity_log`, `dashboard` | Alert centre, audit trail of every write, board/admin analytics |
+| (empty) | `reporting` | Kept registered; its old views were removed (replaced by `dashboard`) |
 
----
+## 3. Cross-cutting pieces
 
-## 2.1 Presentation Layer
+### Authentication
+- `POST /api/auth/login/` checks the account's own password and sets `access_token` / `refresh_token` as
+  http-only cookies (`secure` whenever `DEBUG` is off). `authentication/throttle.py` locks an account after 5
+  failed attempts and an address after 20, for 15 minutes (all configurable in settings).
+- The frontend's `proxy.ts` (Next.js 16 naming) and `lib/auth/require-auth.ts` send signed-out users to
+  `/login`; `authenticatedFetch` redirects there when the API answers `401`.
 
-* React-based web frontend
-* Communicates only via REST API
-* No direct database access
-* UI handles input validation and user experience
-* Business rules are not enforced here (backend owns logic)
+### Roles (P2-A)
+- `admin > board > manager > staff`; a higher role includes everything below it.
+- `core/permissions.py` `RoleAccess`: each view declares `read_role`, `write_role` and per-action `action_roles`.
+  The minimum role of every endpoint is listed in [api-contracts.md](api-contracts.md).
+- `core/renderers.py` `RoleAwareJSONRenderer` removes money fields (prices, totals, GST amounts) from every
+  response for staff.
+- The frontend mirrors the ranks in `lib/auth/roles.ts` for menus and page gates (`requireRole`), but the backend
+  is what enforces them.
 
----
+### Audit (P2-B)
+- `activity_log/middleware.py` records every successful API write (who, when, from where, what changed).
+  Invoice drafts, payments and sign-in/out record their own, more detailed entries.
+- Board/admin read it at `/activity`.
 
-## 2.2 API Layer (Backend)
+### Raw-material stock engine (P3)
+- `inventory/stock.py` `move_stock()` is the only code that changes raw-material stock: atomic, row-locked,
+  refuses to go below available stock, writes the immutable `StockLedger`, then re-checks alerts.
+- Quantities are stored in each raw material's base unit to 4 decimal places; `raw_materials/units.py`
+  converts KG/GRAM, LITRE/ML/CC and weight↔volume (per-material `kg_per_litre`).
+- Inward: approved goods receipts, returns, adjustments. Outward: issue to job cards, adjustments, GRN reversal.
+- `python manage.py check_stock_integrity` verifies every stock row equals its ledger.
 
-* Django REST Framework (DRF)
-* Exposes endpoints per module
-* Handles:
+### Alerts (P3)
+- `alerts/services.py` keeps one open alert per condition (low stock, job card material shortage, payment due,
+  payment overdue) with an event history. Alerts close when the condition clears (for low stock: a stock inward
+  above the minimum).
+- Shown in the top-bar bell and at `/alerts`; payment alerts only for managers and above.
 
-  * Authentication
-  * Authorization
-  * Business logic
-  * Cross-module state validation
-* Enforces lifecycle constraints:
+### Analytics (P2-C)
+- `dashboard/analytics.py` computes every figure from transactional records (definitions at the top of the file).
+  Board/admin see it on `/`.
 
-  * Sales → Production
-  * Production → Inspection
-  * Inspection → Packing
-  * Packing → Dispatch / Stock
-* Central coordination point of ERP behavior
+### Typed contracts
+- `python manage.py generate_api_types` writes `frontend/lib/api/generated-types.ts` from the DRF serializers;
+  `python manage.py generate_docs` writes the schema, ER and API docs. Both have `--check`.
 
----
-
-## 2.3 Data Layer
-
-* PostgreSQL relational database
-* Django ORM manages:
-
-  * Models
-  * Migrations
-  * Schema evolution
-* ER diagram strictly matches finalized ERP schema
-* Strong relational integrity via foreign keys
-* Derived values (e.g., pending quantities) are computed — not redundantly stored
-• Inspection quantities must not exceed Production output
-• Packing quantities must match Inspection accepted quantities
-• Sales fulfillment derives strictly from Dispatch
-
----
-
-## 2.4 Storage Layer
-
-Handles unstructured files:
-
-* Product images
-* Customer PO uploads
-* Invoice PDFs
-* Supporting documents
-
-Phase-wise strategy:
-
-* Phase 0–1 → Local `/media` folder
-* Future → AWS S3 integration
-* Storage backend abstracted for portability
-
----
-
-# 3. Modular Backend Architecture
-
-Each ERP domain is implemented as an independent Django app.
+## 4. Frontend layout
 
 ```
-backend/
-│
-├── product_master/
-├── customers/
-├── sales/
-├── production/
-├── packing/
-├── finished_stock/
-├── dispatch/
-├── invoicing/
-├── purchases/
-├── users/
-└── reporting/
+frontend/
+  app/                 routes (App Router); page.tsx is the board/admin dashboard or the role workspace
+  components/          UI by area (sales/, production/, inspection/, dispatch/, invoices/, dashboard/ ...)
+  lib/api/             API clients: *-server.ts (server components), *-client.ts (browser),
+                       generated-types.ts, production-types.ts, inspection-types.ts
+  lib/auth/            roles and page guards
+  proxy.ts             request proxy (Next.js 16 convention)
 ```
 
----
+## 5. Deployment path
 
-## 3.1 Module Independence Principles
+| Stage | Setup | Status |
+|---|---|---|
+| Local development | `runserver` + `next dev`, SQLite | Current |
+| Local production-level testing | Same machine/LAN, real data, `DEBUG` off | Next (D13) |
+| Cloud | AWS, PostgreSQL, S3 for files | Later |
 
-* Each module contains:
-
-  * Models
-  * Serializers
-  * Views / ViewSets
-  * Business logic
-* Modules communicate via:
-
-  * Foreign keys
-  * Controlled state transitions
-* No module directly manipulates another module’s internal logic.
-* Cross-module effects are triggered through validated workflows.
-
----
-
-## 3.2 Business Rule Ownership
-
-* Each module owns its lifecycle constraints.
-* Example:
-
-  * Sales controls fulfillment logic.
-  * Production controls manufacturing stages.
-  * Dispatch updates fulfillment quantities.
-* State transitions are reference-based, not tightly coupled.
-* Business behavior is designed to become configuration-driven where feasible.
-• Inspection module owns QC validation and rejection tracking
-• Packing module handles packetization and allocation
-• Only Dispatch module updates sales fulfillment
----
-
-# 4. Deployment Architecture
-
----
-
-## Phase 0–1: Local Development
-
-* Backend: localhost
-* Frontend: localhost
-* PostgreSQL: local installation
-* Media files: local `/media` directory
-* Single-machine development
-
----
-
-## Phase 2: LAN / WiFi Deployment
-
-* Backend exposed on internal IP (e.g., `192.168.x.x`)
-* PostgreSQL hosted on central system
-* Users connect via internal network
-* Controlled access inside organization
-
----
-
-## Phase 3: Cloud Migration (Future)
-
-Designed but not currently implemented.
-
-Planned components:
-
-* Docker containers (backend + frontend)
-* AWS ECS / EC2 for compute
-* AWS RDS for PostgreSQL
-* AWS S3 for file storage
-* CloudFront CDN for frontend delivery
-* IAM-based secure access
-
-Cloud readiness is ensured by abstraction layers and modular architecture.
-
----
-
-# 5. Security Architecture
-
----
-
-## 5.1 Authentication
-
-* JWT tokens for API access
-* Django session-based admin access (internal tools)
-* Token validation enforced per request
-
----
-
-## 5.2 Authorization
-
-Role-Based Access Control (RBAC):
-
-* employee
-* manager
-* owner
-* admin
-
-Access decisions enforced at API level.
-
----
-
-## 5.3 Audit Logging
-
-System records:
-
-1. User identity
-2. Module affected
-3. Reference ID
-4. Timestamp
-5. Action performed
-
-Ensures operational traceability.
-
----
-
-## 5.4 Data Integrity
-
-* Backend validation mandatory
-* FK constraints enforced
-* Controlled status enums
-* Locking mechanisms (`is_locked`) prevent invalid state mutation
-* Fulfillment updates only via Dispatch logic
-
----
-
-# 6. Extensibility Strategy
-
-ERP-Veritas is structured for controlled expansion.
-
-Future capabilities include:
-
-* Mobile application using same REST API
-* Barcode scanning integration
-* Raw material usage tracking
-* Machine monitoring
-* Multi-company support
-* Multi-factory support
-* Finance automation layer
-* Configuration-driven business rules
-
-Schema designed to allow extensions without structural redesign.
-
----
-
-# 7. Architectural Principles
-
-ERP-Veritas is built on:
-
-* Clear module ownership
-* Strong relational modeling
-* Minimal redundancy
-* Controlled state transitions
-* Layer isolation
-* Future-proof extensibility
-* LAN → Cloud portability
-* Maintainable growth model
-
----
-
-# 8. Summary
-
-ERP-Veritas architecture ensures:
-
-* Modular development
-* Clean separation of layers
-* Controlled business rule enforcement
-* Reliable data integrity
-* Long-term scalability
-* Gradual upgrade capability
-
-The system is designed to grow from a small manufacturing ERP into a scalable operational platform without structural rework.
-
----
-
-# ✔ END OF ARCHITECTURE OVERVIEW DOCUMENT
+Before any shared deployment: turn `DEBUG` off, move `SECRET_KEY` to the environment, restrict `ALLOWED_HOSTS`,
+serve over HTTPS, switch to PostgreSQL (row locking is real there; SQLite only serialises writes), configure a
+shared cache (Redis) if running several backend processes, and set up backups (`python manage.py backup_db`
+copies the SQLite file today).

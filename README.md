@@ -1,164 +1,58 @@
 # ERP-Veritas
-Enterprise resource planning system
 
-
-A modular ERP system designed for manufacturing units producing buttons & apparel accessories.
-
-ERP-Veritas is a fully custom ERP being developed with a modular architecture.
-It begins with a local/LAN deployment and later extends towards cloud readiness.
-
-This repository contains:
-
-Django backend (modular, API-first)
-
-React frontend (planned)
-
-Documentation & architecture
-
-Future infrastructure templates
-
-🚀 Project Goals
-
-Build an ERP that fits real manufacturing workflows.
-
-Keep every module independent and extensible.
-
-Start locally → usable over LAN/WiFi → cloud migration later.
-
-Clean API architecture to support future mobile apps.
-
-Maintain transparent documentation and structure.
-
-📦 Repository Structure
-ERP-Veritas/
-│
-├── backend/                ← Django backend (11 modules planned)
-├── frontend/               ← React frontend (planned)
-├── docs/                   ← Documentation, schemas, diagrams
-├── infra/                  ← Deployment templates (later)
-├── sample-data/            ← Sample CSV/JSON for testing (later)
-├── scripts/                ← Utility scripts (optional later)
-│
-├── .env.example            ← Environment variables (no secrets)
-└── README.md               ← You are here
-
-🧩 Modules Overview
-
-ERP-Veritas consists of 11 modules:
-
-Product Master
-
-Customer & Sales
-
-Production
-
-Packing
-
-Finished Goods Stock
-
-Dispatch
-
-Invoice & Payments
-
-Purchase & Raw Materials
-
-Users & Access Control
-
-Reporting
-
-Backup System
-
-Each module will be implemented inside the backend as a separate Django app.
-
-🔧 Technology Stack
-
-Backend: Django + Django REST Framework
-Database: PostgreSQL
-Frontend: React (later)
-Authentication: JWT / Django Auth
-Storage: Local media folder → S3-ready design
-Deployment: Docker (local), future cloud templates in /infra
-
-🛠️ Development Workflow
-
-Initial scaffold pushed directly to main
-
-All future work uses feature branches
-
-Pull request required for merging into main
-
-Branch naming:
-
-feature/<name>/<task>
-fix/<name>/<issue>
-
-
-Commit message guideline:
-
-type(scope): short description
-
-📄 Documentation
-
-All project documentation lives in /docs, including:
-
-Final ERP Schema
-
-API contract plans
-
-ER diagrams
-
-Architecture overview
-
-Developer onboarding guide
-
-Naming conventions
-
-🧪 Local Setup (High-Level Only)
-
-A detailed onboarding guide will be added later.
-For now, local setup includes:
-
-Clone the repo
-
-Create a Python virtual environment
-
-Install dependencies (later)
-
-Configure environment variables using .env.example
-
-Run backend and frontend in development mode
-
-(Actual code/commands will be added when backend initialization begins.)
-
-🧭 Roadmap (Phase 0 → Phase 1)
-
-Phase 0: Create structure, README, docs folder, environment plan
-
-Phase 1: Backend initialization + User module + Product Master
-
-Phase 2: Customer & Sales Order pipeline
-
-Phase 3: Production → Packing → Stock
-
-Phase 4: Dispatch → Invoicing → Payments
-
-Phase 5: Purchases & Raw Materials
-
-Phase 6: Reporting
-
-Phase 7: LAN-ready deployment
-
-🤝 Contributing
-
-This is a private/internal project.
-Contributors must follow:
-
-Feature-branch workflow
-
-Code review guidelines
-
-Documentation updates per change
-
-📝 License
-
-No license added yet (private/internal use).
+ERP for Veritas Trims, a manufacturer of buttons, tapes, elastics, labels and other apparel trims. It runs the
+work from customer order to dispatch: sales orders, production and job cards, raw materials, inspection,
+packing, finished stock and rework, dispatch, and invoice drafts for Tally, with role-based access, a full audit
+trail, alerts and a management dashboard.
+
+Tally remains the system of record for invoices and payments: the ERP prepares invoice drafts, someone keys them
+into Tally and records the Tally number back, and the ERP tracks due dates and paid/unpaid.
+
+## Stack
+
+- **Backend**: Python 3.13, Django 6, Django REST Framework, JWT in http-only cookies; SQLite locally, PostgreSQL
+  planned.
+- **Frontend**: Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4.
+
+## Repository
+
+```
+backend/    Django project (one app per business area) and management commands
+frontend/   Next.js app
+docs/       Architecture, workflows, onboarding, naming, generated ER diagrams / schema / API reference
+scripts/    Standalone test scripts
+infra/      Deployment templates (later)
+CLAUDE.md   Project handover: owner decisions, business rules, status of every stage, roadmap
+```
+
+## Quick start
+
+```powershell
+cd backend
+python -m venv venv
+venv\Scripts\python.exe -m pip install -r requirements.txt
+venv\Scripts\python.exe manage.py migrate
+venv\Scripts\python.exe manage.py seed_dev_users
+venv\Scripts\python.exe manage.py runserver 8000
+```
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+The frontend needs `frontend/.env.local` with `NEXT_PUBLIC_API_BASE_URL=http://localhost:8000`. Full setup,
+checks and working rules: [docs/developer-onboarding.md](docs/developer-onboarding.md).
+
+## Documentation
+
+See [docs/README.md](docs/README.md). The ER diagrams, schema and API reference are generated from the code
+(`python manage.py generate_docs`), so they always match it.
+
+## Contributing
+
+- Work on a branch; `main` holds reviewed work.
+- Before committing, run the checks in [docs/developer-onboarding.md](docs/developer-onboarding.md) §5
+  (tests, migrations, generated files, TypeScript, ESLint, build).
+- Do not change frozen modules (CLAUDE.md §24) without a demonstrated defect and owner approval.

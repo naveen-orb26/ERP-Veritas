@@ -141,11 +141,6 @@ class InspectionViewSet(
 
     )
 
-    def list(self, request, *args, **kwargs):
-
-        print("Inspection Count:", Inspection.objects.count())
-
-        return super().list(request, *args, **kwargs)
 
 
 

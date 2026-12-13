@@ -603,11 +603,7 @@ class ProductionBatch(models.Model):
 
         if self.stages.exists():
             return
-        print("Creating stages")
         product = self.production.product
-        print(product)
-
-        print(product.development_sample)
         
         sample = product.development_sample
 

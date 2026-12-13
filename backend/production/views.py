@@ -117,10 +117,6 @@ class ProductionViewSet(
         else:
             serializer = ProductionSerializer
 
-        print(
-            f">>> ACTION: {self.action} | SERIALIZER: {serializer.__name__}"
-        )
-
         return serializer
 
     # Store work on job card materials is data entry (staff+).

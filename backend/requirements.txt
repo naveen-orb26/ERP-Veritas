@@ -1,0 +1,11 @@
+# Backend dependencies (Python 3.13). Only packages the code imports;
+# their own dependencies install automatically.
+Django==6.0
+djangorestframework==3.16.1
+djangorestframework-simplejwt==5.5.1
+django-cors-headers==4.9.0
+# Product images (ImageField).
+pillow==12.0.0
+
+# PostgreSQL (planned production database, CLAUDE.md D13). Uncomment when switching.
+# psycopg2-binary==2.9.12
