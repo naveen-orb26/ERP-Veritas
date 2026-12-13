@@ -6,20 +6,19 @@ from rest_framework_simplejwt.authentication import (
 class CookieJWTAuthentication(
     JWTAuthentication
 ):
+    """
+    Reads the JWT access token from the httpOnly `access_token` cookie.
+    Never logs or prints the token. An invalid or expired token is treated
+    as anonymous (the view's permission check then answers 401/403).
+    """
 
     def authenticate(self, request):
-
-        print("\n=== COOKIE AUTH START ===")
 
         access_token = request.COOKIES.get(
             "access_token"
         )
 
-        print("TOKEN:", access_token)
-
         if not access_token:
-
-            print("NO TOKEN FOUND")
 
             return None
 
@@ -31,18 +30,12 @@ class CookieJWTAuthentication(
                 )
             )
 
-            print("TOKEN VALIDATED")
-
             user = self.get_user(
                 validated_token
             )
 
-            print("USER:", user)
-
-            return (user, validated_token)
-
-        except Exception as e:
-
-            print("AUTH ERROR:", str(e))
+        except Exception:
 
             return None
+
+        return (user, validated_token)

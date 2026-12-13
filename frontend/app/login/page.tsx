@@ -240,7 +240,7 @@ export default function LoginPage() {
                 text-zinc-300
               "
             >
-              Email or Username
+              Email
             </label>
 
             <div
@@ -269,7 +269,7 @@ export default function LoginPage() {
 
               <input
                 type="text"
-                placeholder="admin@example.com or admin"
+                placeholder="you@company.com"
                 value={email}
                 onChange={(e) =>
                   setEmail(e.target.value)
