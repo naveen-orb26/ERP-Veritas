@@ -16,7 +16,7 @@ class GRN(models.Model):
 
         ("DRAFT", "Draft"),
 
-        ("COMPLETED", "Completed"),
+        ("APPROVED", "Approved"),
 
         ("CANCELLED", "Cancelled"),
     ]

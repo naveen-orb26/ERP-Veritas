@@ -18,14 +18,17 @@ export async function approveGRN(
     }
   )
 
+  const data = await response.json().catch(() => ({}))
+
   if (!response.ok) {
 
+    // Show the backend's reason (e.g. stock already used, PO quantity exceeded).
     throw new Error(
-      "Failed to approve GRN"
+      typeof data?.detail === "string" ? data.detail : "Failed to approve GRN"
     )
   }
 
-  return response.json()
+  return data
 }
 
 
@@ -45,14 +48,17 @@ export async function cancelGRN(
     }
   )
 
+  const data = await response.json().catch(() => ({}))
+
   if (!response.ok) {
 
+    // Show the backend's reason (e.g. stock already used, PO quantity exceeded).
     throw new Error(
-      "Failed to cancel GRN"
+      typeof data?.detail === "string" ? data.detail : "Failed to cancel GRN"
     )
   }
 
-  return response.json()
+  return data
 }
 
 // =====================================================

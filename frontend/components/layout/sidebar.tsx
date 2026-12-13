@@ -26,6 +26,7 @@ import {
   Wrench,
   History,
   Settings,
+  BellRing,
 } from "lucide-react"
 
 import { useUI } from "@/providers/ui-provider"
@@ -51,6 +52,11 @@ export const navigationGroups: NavGroup[] = [
         title: "Dashboard",
         href: "/",
         icon: LayoutDashboard,
+      },
+      {
+        title: "Alerts",
+        href: "/alerts",
+        icon: BellRing,
       },
       {
         title: "Activity Log",

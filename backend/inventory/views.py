@@ -5,7 +5,10 @@ from rest_framework.decorators import action
 
 from rest_framework.response import Response
 
-from rest_framework.viewsets import ModelViewSet
+from django.core.exceptions import ValidationError as DjangoValidationError
+from rest_framework.viewsets import ModelViewSet, ReadOnlyModelViewSet
+
+from .stock import move_stock
 
 from .models import (
 
@@ -20,14 +23,7 @@ from .serializers import (
 
     StockLedgerSerializer,
 
-    # ManualStockMovementSerializer,
-)
-
-from .services import (
-
-    manual_stock_receipt,
-
-    manual_stock_issue,
+    StockAdjustmentSerializer,
 )
 
 # from product_master.models import Product
@@ -59,12 +55,36 @@ class WarehouseViewSet(
 # =====================================================
 
 class StockLedgerViewSet(
-    ModelViewSet
+    ReadOnlyModelViewSet
 ):
+    """
+    The ledger is immutable: entries are written only by the stock engine
+    (inventory/stock.py). Opening stock and corrections go through
+    POST /api/stock-ledger/adjust/ (manager+), which also updates the store.
+    """
 
     permission_classes = [RoleAccess]
     read_role = "staff"
-    write_role = "manager"
+    action_roles = {"adjust": "manager"}
+
+    @action(detail=False, methods=["post"])
+    def adjust(self, request):
+        serializer = StockAdjustmentSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        try:
+            entry = move_stock(
+                warehouse=data["warehouse"],
+                material_source=data["material_source"],
+                movement_type=data["movement_type"],
+                quantity=data["quantity"],
+                user=request.user,
+                reference_type="ADJUSTMENT",
+                remarks=data["remarks"],
+            )
+        except DjangoValidationError as exc:
+            return Response({"detail": " ".join(exc.messages)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(StockLedgerSerializer(entry).data, status=status.HTTP_201_CREATED)
 
     queryset = (
         StockLedger.objects
@@ -89,9 +109,17 @@ class StockLedgerViewSet(
         StockLedgerSerializer
     )
 
+    # Reads, plus POST only for the audited `adjust` action (the viewset
+    # is read-only, so there is no create/update/delete handler).
     http_method_names = [
 
         "get",
+
+        "post",
+
+        "head",
+
+        "options",
     ]
 
     # # -------------------------------------------------

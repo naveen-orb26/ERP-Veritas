@@ -7,7 +7,7 @@ from the raw material master (`kg_per_litre`); without it the conversion is
 refused with a clear message. Units are the RawMaterial.UNIT_CHOICES codes.
 """
 
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from django.core.exceptions import ValidationError
 
@@ -56,5 +56,10 @@ def conversion_factor(from_unit, to_unit, raw_material=None):
     return src_factor / density / dst_factor  # weight -> kg -> litres -> target volume unit
 
 
+# Stock quantities are stored with 4 decimal places.
+STOCK_PLACES = Decimal("0.0001")
+
+
 def convert(quantity, from_unit, to_unit, raw_material=None):
-    return Decimal(quantity) * conversion_factor(from_unit, to_unit, raw_material)
+    value = Decimal(str(quantity)) * conversion_factor(from_unit, to_unit, raw_material)
+    return value.quantize(STOCK_PLACES, rounding=ROUND_HALF_UP)

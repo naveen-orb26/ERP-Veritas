@@ -1,3 +1,6 @@
+from decimal import Decimal
+
+from raw_materials.models import MaterialSource
 from rest_framework import serializers
 
 from .models import (
@@ -186,3 +189,24 @@ class StockLedgerSerializer(
 #         required=False,
 #         allow_blank=True
 #     )
+
+
+class StockAdjustmentSerializer(serializers.Serializer):
+    """Opening stock or a counted correction; always needs a reason."""
+
+    MOVEMENT_TYPES = [
+        ("OPENING", "Opening stock"),
+        ("ADJUSTMENT_IN", "Adjustment in"),
+        ("ADJUSTMENT_OUT", "Adjustment out"),
+    ]
+
+    warehouse = serializers.PrimaryKeyRelatedField(queryset=Warehouse.objects.all())
+    material_source = serializers.PrimaryKeyRelatedField(queryset=MaterialSource.objects.all())
+    movement_type = serializers.ChoiceField(choices=MOVEMENT_TYPES)
+    quantity = serializers.DecimalField(max_digits=18, decimal_places=4, min_value=Decimal("0.0001"))
+    remarks = serializers.CharField(max_length=500, help_text="Why the stock is being adjusted")
+
+    def validate_remarks(self, value):
+        if not value.strip():
+            raise serializers.ValidationError("Give the reason for this adjustment.")
+        return value.strip()

@@ -202,7 +202,7 @@ class GoodsReceiptRoleTests(TestCase):
         vendor = Vendor.objects.create(vendor_code="V-ROLE", vendor_name="Role Resins", state="Karnataka")
         material = RawMaterial.objects.create(material_code="RM-ROLE", material_name="Polyester Resin", base_unit="KG")
         cls.source = MaterialSource.objects.create(sm_code="SM-ROLE", raw_material=material, vendor=vendor)
-        cls.warehouse = Warehouse.objects.create(warehouse_name="Main", warehouse_code="WH-ROLE")
+        cls.warehouse = Warehouse.objects.create(warehouse_name="Main", warehouse_code="WH-ROLE", warehouse_type="RAW_MATERIAL")
         cls.po = PurchaseOrder.objects.create(
             po_number="PO-ROLE-1", vendor=vendor, po_date=date.today(),
             billing_address="Bengaluru", shipping_address="Bengaluru", status="APPROVED",

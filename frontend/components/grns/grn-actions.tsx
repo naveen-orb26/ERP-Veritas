@@ -1,120 +1,61 @@
 "use client"
-import {
 
-  approveGRN,
+import { useState } from "react"
 
-  cancelGRN,
+import { approveGRN, cancelGRN } from "@/lib/api/grns-client"
 
-} from "@/lib/api/grns-client"
-
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL
 type Props = {
-
   id: number
-
   status: string
 }
 
-export function GRNActions({
+export function GRNActions({ id, status }: Props) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState("")
 
-  id,
-
-  status,
-}: Props) {
-
-  async function handleApprove() {
-
-  try {
-
-    await approveGRN(id)
-
-    window.location.reload()
-
-  } catch {
-
-    alert(
-      "Failed to approve GRN"
-    )
+  async function run(action: () => Promise<unknown>, question: string) {
+    if (!window.confirm(question)) return
+    setBusy(true)
+    setError("")
+    try {
+      await action()
+      window.location.reload()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Action failed")
+      setBusy(false)
+    }
   }
-}
 
-  async function handleCancel() {
-
-  try {
-
-    await cancelGRN(id)
-
-    window.location.reload()
-
-  } catch {
-
-    alert(
-      "Failed to cancel GRN"
-    )
-  }
-}
   return (
-
-    <div
-      className="
-        flex
-        items-center
-        gap-3
-      "
-    >
-
-      {
-        status === "DRAFT"
-
-        && (
-
+    <div className="flex flex-col items-end gap-2">
+      <div className="flex items-center gap-3">
+        {status === "DRAFT" && (
           <button
-
-            onClick={
-              handleApprove
-            }
-
-            className="
-              rounded-xl
-              bg-green-600
-              px-4
-              py-2
-              text-sm
-              font-medium
-              text-white
-            "
+            disabled={busy}
+            onClick={() => run(() => approveGRN(id), "Approve this GRN? Every line is added to store stock and the purchase order is updated.")}
+            className="rounded-xl bg-green-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
           >
-            Approve
+            Approve &amp; add to stock
           </button>
-        )
-      }
-
-      {
-        status === "APPROVED"
-
-        && (
-
+        )}
+        {(status === "DRAFT" || status === "APPROVED") && (
           <button
-
-            onClick={
-              handleCancel
+            disabled={busy}
+            onClick={() =>
+              run(
+                () => cancelGRN(id),
+                status === "APPROVED"
+                  ? "Cancel this approved GRN? Its stock is taken back out of the store and the purchase order is reopened."
+                  : "Cancel this draft GRN?",
+              )
             }
-
-            className="
-              rounded-xl
-              bg-red-600
-              px-4
-              py-2
-              text-sm
-              font-medium
-              text-white
-            "
+            className="rounded-xl bg-red-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
           >
-            Cancel
+            Cancel GRN
           </button>
-        )
-      }
+        )}
+      </div>
+      {error && <p className="max-w-md text-right text-sm text-rose-300">{error}</p>}
     </div>
   )
 }

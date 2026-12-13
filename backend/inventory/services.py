@@ -1,157 +1,32 @@
+"""
+Compatibility wrappers. All raw-material stock changes go through
+inventory.stock.move_stock, which updates the store row and the ledger
+together (the old post_stock_movement wrote only the ledger).
+"""
+
 from django.db import transaction
 
-from rest_framework.exceptions import (
-    ValidationError
-)
+from .stock import move_stock
 
-from .models import (
-    StockLedger
-)
-
-
-# =====================================================
-# POST STOCK MOVEMENT
-# =====================================================
 
 @transaction.atomic
-def post_stock_movement(
-
-    *,
-
-    warehouse,
-
-    material_source,
-
-    movement_type,
-
-    direction,
-
-    quantity,
-
-    created_by,
-
-    reference_type="",
-
-    reference_id=None,
-
-    remarks="",
-):
-
-    if quantity <= 0:
-
-        raise ValidationError(
-
-            "Quantity must be "
-            "greater than zero"
-        )
-
-    if direction not in [
-
-        "IN",
-
-        "OUT",
-    ]:
-
-        raise ValidationError(
-
-            "Invalid stock direction"
-        )
-
-    ledger_entry = (
-        StockLedger.objects.create(
-
-            warehouse=warehouse,
-
-            material_source=
-                material_source,
-
-            movement_type=
-                movement_type,
-
-            direction=direction,
-
-            quantity=quantity,
-
-            reference_type=
-                reference_type,
-
-            reference_id=
-                reference_id,
-
-            remarks=remarks,
-
-            created_by=created_by,
-        )
+def post_stock_movement(*, warehouse, material_source, movement_type, direction, quantity, created_by,
+                        reference_type="", reference_id=None, remarks=""):
+    entry = move_stock(
+        warehouse=warehouse, material_source=material_source, movement_type=movement_type,
+        quantity=quantity, user=created_by, reference_type=reference_type,
+        reference_id=reference_id, remarks=remarks,
     )
-
-    return ledger_entry
-
-
-def manual_stock_receipt(
-
-    *,
-
-    warehouse,
-
-    material_source,
-
-    quantity,
-
-    created_by,
-
-    remarks="",
-):
-
-    return post_stock_movement(
-
-        warehouse=warehouse,
-
-        material_source=
-            material_source,
-
-        movement_type=
-            "MANUAL_RECEIPT",
-
-        direction="IN",
-
-        quantity=quantity,
-
-        created_by=created_by,
-
-        remarks=remarks,
-    )
+    if entry.direction != direction:
+        raise ValueError(f"{movement_type} is an {entry.direction} movement, not {direction}.")
+    return entry
 
 
-def manual_stock_issue(
+def manual_stock_receipt(*, warehouse, material_source, quantity, created_by, remarks=""):
+    return move_stock(warehouse=warehouse, material_source=material_source, movement_type="MANUAL_RECEIPT",
+                      quantity=quantity, user=created_by, remarks=remarks)
 
-    *,
 
-    warehouse,
-
-    material_source,
-
-    quantity,
-
-    created_by,
-
-    remarks="",
-):
-
-    return post_stock_movement(
-
-        warehouse=warehouse,
-
-        material_source=
-            material_source,
-
-        movement_type=
-            "MANUAL_ISSUE",
-
-        direction="OUT",
-
-        quantity=quantity,
-
-        created_by=created_by,
-
-        remarks=remarks,
-    )
+def manual_stock_issue(*, warehouse, material_source, quantity, created_by, remarks=""):
+    return move_stock(warehouse=warehouse, material_source=material_source, movement_type="MANUAL_ISSUE",
+                      quantity=quantity, user=created_by, remarks=remarks)

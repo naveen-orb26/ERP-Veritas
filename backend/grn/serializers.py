@@ -14,12 +14,9 @@ from .models import (
     GRNLine,
 )
 
-from .services import (
+from raw_materials.units import conversion_factor, convert
 
-    apply_grn_inventory,
-
-    reverse_grn_inventory,
-)
+from .services import RECEIVABLE_PO_STATUSES
 
 
 # =====================================================
@@ -306,15 +303,53 @@ class GRNCreateUpdateSerializer(
 
             "lines",
         ]
-    extra_kwargs = {
+    # Status changes only through the approve/cancel actions (manager+),
+    # which also move stock. It was previously writable here.
+    status = serializers.CharField(read_only=True)
 
-    "status": {
+    def _validate_receipt(self, attrs):
+        """Edge cases checked before anything is saved."""
+        instance = getattr(self, "instance", None)
+        if instance is not None and instance.status != "DRAFT":
+            raise serializers.ValidationError(
+                "Only a draft GRN can be edited. Cancel an approved GRN and record a new one."
+            )
 
-        "required": False
-    }
-}
+        purchase_order = attrs.get("purchase_order", instance.purchase_order if instance else None)
+        vendor = attrs.get("vendor", instance.vendor if instance else None)
+        if purchase_order is not None:
+            if purchase_order.status not in RECEIVABLE_PO_STATUSES:
+                raise serializers.ValidationError(
+                    f"Purchase order {purchase_order.po_number} is {purchase_order.status}; "
+                    "goods can be received only against an approved, not fully received PO."
+                )
+            if vendor is not None and vendor.pk != purchase_order.vendor_id:
+                raise serializers.ValidationError("The GRN vendor must be the purchase order's vendor.")
+
+        lines = attrs.get("lines")
+        if lines is not None and not lines:
+            raise serializers.ValidationError("Add at least one received line.")
+        for line in lines or []:
+            source = line["material_source"]
+            material = source.raw_material
+            if vendor is not None and source.vendor_id != vendor.pk:
+                raise serializers.ValidationError(f"{source.sm_code} belongs to a different vendor.")
+            warehouse = line.get("warehouse")
+            if warehouse is not None and (warehouse.warehouse_type != "RAW_MATERIAL" or not warehouse.is_active):
+                raise serializers.ValidationError(
+                    f"{warehouse.warehouse_code} is not an active raw material store."
+                )
+            unit = line.get("received_unit") or material.base_unit
+            try:
+                conversion_factor(unit, material.base_unit, material)
+            except ValidationError as exc:
+                raise serializers.ValidationError(f"{source.sm_code}: {' '.join(exc.messages)}")
+            if line.get("received_quantity") is not None and line["received_quantity"] <= 0:
+                raise serializers.ValidationError(f"{source.sm_code}: received quantity must be greater than zero.")
 
     def validate(self, attrs):
+
+        self._validate_receipt(attrs)
 
         lines = attrs.get(
             "lines",
@@ -382,23 +417,21 @@ class GRNCreateUpdateSerializer(
                         f"selected Purchase Order."
                     )
 
-                received_qty = (
-                    line["received_quantity"]
-                )
+                # Compare in the PO line's unit (the GRN may use another).
+                material = line["material_source"].raw_material
+                po_unit = po_line.unit or material.base_unit
+                received_unit = line.get("received_unit") or material.base_unit
+                try:
+                    received_qty = convert(line["received_quantity"], received_unit, po_unit, material)
+                except ValidationError as exc:
+                    raise serializers.ValidationError(" ".join(exc.messages))
 
-                if (
-                    received_qty
-                    >
-                    po_line.pending_quantity
-                ):
+                if received_qty > po_line.pending_quantity:
 
                     raise serializers.ValidationError(
-
-                        f"Cannot receive "
-                        f"{received_qty}. "
-                        f"Only "
-                        f"{po_line.pending_quantity} "
-                        f"remaining in PO."
+                        f"Cannot receive {received_qty.normalize()} {po_unit}: only "
+                        f"{po_line.pending_quantity.normalize()} {po_unit} remaining on "
+                        f"{purchase_order.po_number}."
                     )
 
         self._apply_role_rules(attrs)
@@ -480,79 +513,15 @@ class GRNCreateUpdateSerializer(
         return grn
 
     @transaction.atomic
-    def update(
-
-        self,
-
-        instance,
-
-        validated_data
-    ):
-
-        if instance.status == "CANCELLED":
-
-            raise serializers.ValidationError(
-
-                "Cancelled GRN cannot "
-                "be modified."
-            )
-
-        previous_status = (
-            instance.status
-        )
-
-        if previous_status == "APPROVED":
-            reverse_grn_inventory(
-                instance
-            )
-
-        lines_data = (
-            validated_data.pop(
-                "lines",
-                []
-            )
-        )
-
-        for attr, value in (
-            validated_data.items()
-        ):
-
-            setattr(
-                instance,
-                attr,
-                value
-            )
-
+    def update(self, instance, validated_data):
+        # Only drafts reach here (see _validate_receipt); stock is untouched
+        # until approval.
+        lines_data = validated_data.pop("lines", None)
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
         instance.save()
-
-        instance.lines.all().delete()
-
-        for line_data in lines_data:
-
-            GRNLine.objects.create(
-
-                grn=instance,
-
-                **line_data
-            )
-
-        if ( previous_status == "DRAFT" and instance.status == "APPROVED"):
-
-            apply_grn_inventory(
-                instance
-            )
-
-        elif (
-
-            previous_status == "APPROVED"
-
-            and
-
-            instance.status == "APPROVED"
-        ):
-
-            apply_grn_inventory(
-                instance
-            )
-
+        if lines_data is not None:
+            instance.lines.all().delete()
+            for line_data in lines_data:
+                GRNLine.objects.create(grn=instance, **line_data)
         return instance

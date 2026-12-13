@@ -65,6 +65,7 @@ INSTALLED_APPS = [
     'core',
     'users',
     'company',
+    'alerts',
     'packing',
     'rest_framework',
     'product_master',

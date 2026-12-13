@@ -1,7 +1,9 @@
 from core.permissions import RoleAccess
 from django.shortcuts import render
 
-from grn.services import apply_grn_inventory, reverse_grn_inventory
+from django.core.exceptions import ValidationError as DjangoValidationError
+
+from grn.services import approve_grn, cancel_grn
 from rest_framework import viewsets
 
 from .models import (
@@ -77,174 +79,27 @@ class GRNViewSet(
     
     @action(detail=True, methods=["post"])
     def approve(self, request, pk=None):
-
-        grn = self.get_object()
-
-        if grn.status != "DRAFT":
-            return Response(
-                {
-                    "detail":
-                    "Only draft GRNs can be approved."
-                },
-                status=status.HTTP_400_BAD_REQUEST
-            )
-
-        grn.status = "APPROVED"
-        grn.save()
-
-        # =====================================
-        # UPDATE PURCHASE ORDER RECEIPTS
-        # =====================================
-
-        if grn.purchase_order:
-
-            po = grn.purchase_order
-
-            for grn_line in grn.lines.all():
-
-                try:
-
-                    po_line = (
-
-                        po.lines.get(
-                            material_source=
-                            grn_line.material_source
-                        )
-                    )
-
-                except PurchaseOrderLine.DoesNotExist:
-
-                    continue
-
-                po_line.received_quantity += (
-                    grn_line.received_quantity
-                )
-
-                po_line.pending_quantity = (
-
-                    po_line.ordered_quantity
-                    -
-                    po_line.received_quantity
-                )
-
-                if po_line.pending_quantity < 0:
-
-                    po_line.pending_quantity = 0
-
-                po_line.save()
-
-            all_lines_received = True
-
-            for line in po.lines.all():
-
-                if line.pending_quantity > 0:
-
-                    all_lines_received = False
-
-                    break
-
-
-            if all_lines_received:
-
-                po.status = "RECEIVED"
-
-            else:
-
-                po.status = (
-                    "PARTIALLY_RECEIVED"
-                )
-
-            po.save()
-        apply_grn_inventory(grn)
-
-        return Response({
-            "detail":
-            "GRN approved successfully."
-        })
-        
+        """Stock inward: adds every line to the store and updates the PO."""
+        try:
+            grn = approve_grn(self.get_object(), request.user)
+        except DjangoValidationError as exc:
+            return Response({"detail": " ".join(exc.messages)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({"detail": f"GRN {grn.grn_number} approved; stock updated."})
 
     @action(detail=True, methods=["post"])
     def cancel(self, request, pk=None):
+        """Draft: just cancelled. Approved: stock and PO receipts reversed."""
+        try:
+            grn = cancel_grn(self.get_object(), request.user)
+        except DjangoValidationError as exc:
+            return Response({"detail": " ".join(exc.messages)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({"detail": f"GRN {grn.grn_number} cancelled."})
 
+    def destroy(self, request, *args, **kwargs):
         grn = self.get_object()
-
-        if grn.status != "APPROVED":
+        if grn.status != "DRAFT":
             return Response(
-                {
-                    "detail":
-                    "Only approved GRNs can be cancelled."
-                },
-                status=status.HTTP_400_BAD_REQUEST
+                {"detail": "Only draft GRNs can be deleted; cancel an approved GRN instead."},
+                status=status.HTTP_400_BAD_REQUEST,
             )
-
-        reverse_grn_inventory(grn)
-
-        po = grn.purchase_order
-
-        for grn_line in grn.lines.all():
-
-            try:
-
-                po_line = (
-
-                    grn.purchase_order.lines.get(
-
-                        material_source=
-                        grn_line.material_source
-                    )
-                )
-
-            except PurchaseOrderLine.DoesNotExist:
-
-                continue
-
-            po_line.received_quantity -= (
-                grn_line.received_quantity
-            )
-
-            if po_line.received_quantity < 0:
-                po_line.received_quantity = 0
-
-            po_line.pending_quantity = (
-                po_line.ordered_quantity
-                -
-                po_line.received_quantity
-            )
-
-            po_line.save()
-
-        all_received = True
-        any_received = False
-
-        for line in po.lines.all():
-
-            if line.received_quantity > 0:
-
-                any_received = True
-
-            if line.pending_quantity > 0:
-
-                all_received = False
-
-
-        if all_received:
-
-            po.status = "RECEIVED"
-
-        elif any_received:
-
-            po.status = "PARTIALLY_RECEIVED"
-
-        else:
-
-            po.status = "APPROVED"
-
-        po.save()
-
-        grn.status = "CANCELLED"
-        grn.save()
-
-        return Response({
-            "detail":
-            "GRN cancelled successfully."
-        })
+        return super().destroy(request, *args, **kwargs)

@@ -16,6 +16,7 @@ import { logoutUser } from "@/lib/api/auth"
 
 import { MobileSidebar } from "@/components/layout/mobile-sidebar"
 import { roleLabel } from "@/lib/auth/roles"
+import { NotificationBell } from "@/components/alerts/notification-bell"
 
 type TopbarProps = {
 
@@ -106,6 +107,10 @@ export function Topbar({
         </div>
 
         {/* Right */}
+
+        <div className="flex items-center gap-3">
+
+        <NotificationBell />
 
         <div className="relative">
 
@@ -319,6 +324,8 @@ export function Topbar({
             )}
 
           </AnimatePresence>
+
+        </div>
 
         </div>
 

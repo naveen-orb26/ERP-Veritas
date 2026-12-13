@@ -95,6 +95,19 @@ class RawMaterialViewSet(
         return (
             RawMaterialCreateUpdateSerializer
         )
+
+    # A new minimum stock, MOQ or deactivation re-checks the low-stock alert.
+    def perform_create(self, serializer):
+        from alerts.services import evaluate_low_stock
+
+        material = serializer.save()
+        evaluate_low_stock(material, master_change=True, note="Raw material created", user=self.request.user)
+
+    def perform_update(self, serializer):
+        from alerts.services import evaluate_low_stock
+
+        material = serializer.save()
+        evaluate_low_stock(material, master_change=True, note="Raw material master updated", user=self.request.user)
     
 
 # =====================================================

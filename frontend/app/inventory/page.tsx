@@ -5,13 +5,36 @@ import {
   getRawMaterialInventoryServer,
 
 } from "@/lib/api/raw-material-inventory-server"
+import { getMaterialSourcesServer } from "@/lib/api/material-sources-server"
+import { getWarehousesServer } from "@/lib/api/warehouses-server"
+import { StockAdjustForm } from "@/components/inventory/stock-adjust-form"
+import { requireAuth } from "@/lib/auth/require-auth"
+import { canDecide } from "@/lib/auth/roles"
 
 
 export default async function
 InventoryPage() {
 
-  const inventory = await
-    getRawMaterialInventoryServer()
+  const user = await requireAuth()
+  const canAdjust = canDecide(user.role)
+
+  const [inventory, sources, warehouses] = await Promise.all([
+    getRawMaterialInventoryServer(),
+    canAdjust ? getMaterialSourcesServer() : Promise.resolve([]),
+    canAdjust ? getWarehousesServer() : Promise.resolve([]),
+  ])
+
+  // Only active raw material stores can take stock.
+  type StoreRow = { id: number; is_active: boolean; warehouse_type: string; warehouse_code: string; warehouse_name: string }
+  type SourceRow = { id: number; sm_code: string; material_name?: string }
+
+  const storeOptions = (warehouses as StoreRow[])
+    .filter((w) => w.is_active && w.warehouse_type === "RAW_MATERIAL")
+    .map((w) => ({ id: w.id, label: `${w.warehouse_code} | ${w.warehouse_name}` }))
+  const sourceOptions = (sources as SourceRow[]).map((s) => ({
+    id: s.id,
+    label: `${s.sm_code} | ${s.material_name ?? ""}`,
+  }))
 
   return (
 
@@ -42,6 +65,10 @@ InventoryPage() {
         </p>
 
       </div>
+
+      {canAdjust && storeOptions.length > 0 && (
+        <StockAdjustForm warehouses={storeOptions} sources={sourceOptions} />
+      )}
 
       <div
         className="

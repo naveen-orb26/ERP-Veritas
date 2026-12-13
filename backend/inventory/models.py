@@ -106,6 +106,9 @@ class StockLedger(models.Model):
 
         ("SAMPLE_USAGE",
          "Sample Usage"),
+
+        ("PRODUCTION_RETURN",
+         "Production Return"),
     ]
 
     DIRECTION_CHOICES = [

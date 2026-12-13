@@ -96,9 +96,15 @@ from activity_log.views import (
     ActivityLogViewSet,
 )
 from company.views import CompanyProfileView
+from alerts.views import AlertViewSet
 
 
 router = DefaultRouter()
+router.register(
+    r"alerts",
+    AlertViewSet,
+    basename="alert",
+)
 router.register(
     r"activity-logs",
     ActivityLogViewSet,
