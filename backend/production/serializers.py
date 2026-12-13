@@ -1102,6 +1102,10 @@ class ProductionSerializer(serializers.ModelSerializer):
 
         instance = super().create(validated_data)
         instance.generate_materials()
+        # A new job card may need more than the store holds (P3 materials).
+        from production.materials import evaluate_shortages
+        for material in {m.raw_material for m in instance.materials.select_related("raw_material") if m.raw_material}:
+            evaluate_shortages(material, note=f"Job card {instance.job_card_number} created")
         line = getattr(production_request, "sales_order_line", None)
         if line:
             from sales.services import evaluate_sales_order_line_reconciliation

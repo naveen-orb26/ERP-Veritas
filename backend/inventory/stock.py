@@ -104,13 +104,17 @@ def move_stock(
     )
 
     from alerts.services import evaluate_low_stock
+    from production.materials import evaluate_shortages
 
-    evaluate_low_stock(
-        material_source.raw_material,
-        inward=direction == "IN",
-        note=f"{entry.get_movement_type_display()} {quantity.normalize()} {unit}"
-        + (f" ({remarks})" if remarks else ""),
+    note = f"{entry.get_movement_type_display()} {format(quantity.normalize(), 'f')} {unit}" + (
+        f" ({remarks})" if remarks else ""
     )
+    material = material_source.raw_material
+    evaluate_low_stock(material, inward=direction == "IN", note=note, user=user)
+    # Job card issue/return re-evaluates shortages itself once its own
+    # issued quantity is updated; doing it here would flash a false alert.
+    if reference_type != "JOB_CARD":
+        evaluate_shortages(material, inward=direction == "IN", note=note if direction == "IN" else "", user=user)
     return entry
 
 

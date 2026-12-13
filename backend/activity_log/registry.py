@@ -50,6 +50,10 @@ SKIP_VIEWS = {
 # (view class, action) pairs whose service already writes the log entry.
 SKIP_ACTIONS = {
     ("DispatchViewSet", "generate_invoice"),
+    # Job card material services write their own detailed entries.
+    ("ProductionViewSet", "scale_materials"),
+    ("ProductionViewSet", "issue_materials"),
+    ("ProductionViewSet", "return_materials"),
 }
 
 # Viewset action -> (ActivityLog.action, past-tense verb for the description)

@@ -14,15 +14,21 @@ import WorkflowCard from "./workflow-card"
 
 import FooterCard from "./footer-card"
 
+import MaterialsCard from "./materials-card"
+
 type Props = {
 
   jobCard: any
+
+  jobCardId: number | string
 
 }
 
 export default function JobCardDetail({
 
   jobCard,
+
+  jobCardId,
 
 }: Props) {
 
@@ -94,6 +100,8 @@ export default function JobCardDetail({
         batches={jobCard.batch_summary}
 
       />
+
+      <MaterialsCard jobCardId={jobCardId} />
 
       <WorkflowCard
 

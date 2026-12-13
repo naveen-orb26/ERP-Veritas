@@ -412,6 +412,8 @@ class Production(models.Model):
 
                 required_quantity=item.quantity,
 
+                recipe_quantity=item.quantity,
+
                 unit=item.unit,
             )
             
@@ -1090,6 +1092,8 @@ class JobCardMaterial(models.Model):
         decimal_places=4
     )
 
+    # Net quantity issued from store, in the raw material's stock (base)
+    # unit; changed only by production/materials.py.
     issued_quantity = models.DecimalField(
 
         max_digits=18,
@@ -1097,6 +1101,15 @@ class JobCardMaterial(models.Model):
         decimal_places=4,
 
         default=0
+    )
+
+    # The recipe quantity copied when the job card was created (in `unit`).
+    # required_quantity starts equal to it and is scaled by the operator.
+    recipe_quantity = models.DecimalField(
+        max_digits=18,
+        decimal_places=4,
+        null=True,
+        blank=True,
     )
 
     unit = models.CharField(

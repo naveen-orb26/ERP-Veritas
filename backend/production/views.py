@@ -123,6 +123,69 @@ class ProductionViewSet(
 
         return serializer
 
+    # Store work on job card materials is data entry (staff+).
+    action_roles = {
+        "materials": "staff",
+        "scale_materials": "staff",
+        "issue_suggestion": "staff",
+        "issue_materials": "staff",
+        "return_materials": "staff",
+    }
+
+    def _material_call(self, fn, **kwargs):
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        try:
+            return Response(fn(self.get_object(), user=self.request.user, **kwargs))
+        except DjangoValidationError as exc:
+            return Response({"detail": " ".join(exc.messages)}, status=status.HTTP_400_BAD_REQUEST)
+        except (TypeError, ValueError, ArithmeticError):
+            return Response({"detail": "Enter valid numbers."}, status=status.HTTP_400_BAD_REQUEST)
+
+    @action(detail=True, methods=["get"])
+    def materials(self, request, pk=None):
+        """Recipe vs required vs from-store, issued, to issue, stock and shortage per line."""
+        from production import materials as svc
+        job_card = self.get_object()
+        return Response({
+            "job_card": job_card.job_card_number,
+            "status": job_card.status,
+            "active": job_card.status in svc.ACTIVE_STATUSES,
+            "planned_quantity": job_card.planned_quantity,
+            "lines": svc.material_rows(job_card),
+            "issued_lots": svc.issued_lots(job_card),
+        })
+
+    @action(detail=True, methods=["post"], url_path="scale-materials")
+    def scale_materials(self, request, pk=None):
+        """{anchor: line id, mode: "quantity"|"percent", value: +/-, preview: bool}"""
+        from production import materials as svc
+        data = request.data
+        return self._material_call(
+            lambda job_card, user: svc.scale_materials(
+                job_card, anchor_id=data.get("anchor"), mode=data.get("mode"),
+                value=data.get("value"), user=user, preview=bool(data.get("preview")),
+            )
+        )
+
+    @action(detail=True, methods=["get"], url_path="issue-suggestion")
+    def issue_suggestion(self, request, pk=None):
+        from production import materials as svc
+        return Response(svc.issue_suggestion(self.get_object()))
+
+    @action(detail=True, methods=["post"], url_path="issue-materials")
+    def issue_materials(self, request, pk=None):
+        from production import materials as svc
+        return self._material_call(
+            lambda job_card, user: {"issued": svc.issue_materials(job_card, lines=request.data.get("lines"), user=user)}
+        )
+
+    @action(detail=True, methods=["post"], url_path="return-materials")
+    def return_materials(self, request, pk=None):
+        from production import materials as svc
+        return self._material_call(
+            lambda job_card, user: {"returned": svc.return_materials(job_card, lines=request.data.get("lines"), user=user)}
+        )
+
     def get_queryset(self):
 
         queryset = (
