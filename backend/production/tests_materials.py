@@ -252,3 +252,19 @@ class ShortageAlertTests(MaterialFixture):
         job.status = "PRODUCTION_COMPLETE"
         job.save()
         self.assertIsNone(self.shortage(job))
+
+    def test_low_stock_alert_includes_job_card_demand_and_suggested_order(self):
+        self.add(self.resin_a, "4")
+        job = self.job_card()
+        from alerts.services import evaluate_low_stock
+        alert = evaluate_low_stock(self.resin)  # 4 KG <= minimum? no: minimum 1
+        self.assertIsNone(alert)
+        self.client.post(f"/api/production/{job.id}/issue-materials/", {"lines": [
+            {"job_card_material": self.line(job, self.resin).id,
+             "allocations": [{"warehouse": self.store.id, "material_source": self.resin_a.id, "quantity": "4"}]},
+        ]}, format="json")
+        alert = Alert.objects.get(kind="LOW_STOCK", raw_material=self.resin, status="OPEN")
+        # Needs 6 more for the job card + 1 minimum - 0 available = 7, but MOQ is 50.
+        self.assertIn("open job cards still need 6 KG", alert.message)
+        self.assertIn("Suggested order: 50 KG", alert.message)
+        self.assertEqual(alert.data["job_card_demand"], "6.0000")

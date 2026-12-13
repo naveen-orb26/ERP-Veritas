@@ -96,10 +96,18 @@ def evaluate_low_stock(raw_material, *, inward=False, master_change=False, note=
             if out else
             f"{raw_material.material_name} ({raw_material.material_code}) is below minimum stock"
         )
+        # Open job cards still waiting for this material.
+        from production.materials import shortage_map
+        demand = sum((need for need, _c, _s in shortage_map(raw_material).values()), Decimal("0"))
+        # Enough to cover job cards and get back to the minimum, never below MOQ.
+        needed = demand + minimum - available
+        suggested = max(needed, moq) if needed > 0 else moq
         message = (
             f"Available {_fmt(available)} {unit}; minimum stock {_fmt(minimum)} {unit}"
             + (f"; short of minimum by {_fmt(shortfall)} {unit}" if shortfall > 0 else "")
-            + (f". Reorder: MOQ {_fmt(moq)} {unit}." if moq > 0 else ".")
+            + (f"; open job cards still need {_fmt(demand)} {unit}" if demand > 0 else "")
+            + (f". Suggested order: {_fmt(suggested)} {unit}" if suggested > 0 else "")
+            + (f" (MOQ {_fmt(moq)} {unit})." if moq > 0 else ".")
         )
         return raise_alert(
             kind=Alert.KIND_LOW_STOCK,
@@ -108,7 +116,8 @@ def evaluate_low_stock(raw_material, *, inward=False, master_change=False, note=
             message=message,
             severity="CRITICAL" if out else "WARNING",
             link=f"/raw-materials/{raw_material.pk}",
-            data={"available": str(available), "minimum": str(minimum), "moq": str(moq), "unit": unit},
+            data={"available": str(available), "minimum": str(minimum), "moq": str(moq), "unit": unit,
+                  "job_card_demand": str(demand), "suggested_order": str(suggested)},
             note=note,
             raw_material=raw_material,
         )[0]

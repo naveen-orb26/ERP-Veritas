@@ -1106,6 +1106,8 @@ class ProductionSerializer(serializers.ModelSerializer):
         from production.materials import evaluate_shortages
         for material in {m.raw_material for m in instance.materials.select_related("raw_material") if m.raw_material}:
             evaluate_shortages(material, note=f"Job card {instance.job_card_number} created")
+            from alerts.services import evaluate_low_stock
+            evaluate_low_stock(material)
         line = getattr(production_request, "sales_order_line", None)
         if line:
             from sales.services import evaluate_sales_order_line_reconciliation

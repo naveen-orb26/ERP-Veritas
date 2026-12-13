@@ -256,7 +256,16 @@ def scale_materials(job_card, *, anchor_id, mode, value, user, preview=False):
     )
     for material in {line.raw_material for line in lines}:
         evaluate_shortages(material, note=f"{job_card.job_card_number} materials scaled", user=user)
+        _refresh_low_stock(material, inward=False, user=user)
     return result
+
+
+def _refresh_low_stock(material, *, inward, user):
+    """The stock engine evaluated low stock before issued_quantity changed;
+    refresh it so the job card demand in the message is current."""
+    from alerts.services import evaluate_low_stock
+
+    evaluate_low_stock(material, inward=inward, user=user)
 
 
 # ---------------------------------------------------------------------
@@ -370,6 +379,7 @@ def issue_materials(job_card, *, lines, user):
                  description=f"Job card {job_card.job_card_number}: issued from store: " + "; ".join(summary) + ".")
     for material in touched:
         evaluate_shortages(material, note=f"Issued to {job_card.job_card_number}", user=user)
+        _refresh_low_stock(material, inward=False, user=user)
     return summary
 
 
@@ -425,6 +435,7 @@ def return_materials(job_card, *, lines, user):
                  description=f"Job card {job_card.job_card_number}: returned to store: " + "; ".join(summary) + ".")
     for material in touched:
         evaluate_shortages(material, inward=True, note=f"Returned from {job_card.job_card_number}", user=user)
+        _refresh_low_stock(material, inward=True, user=user)
     return summary
 
 
