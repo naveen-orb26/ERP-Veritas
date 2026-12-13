@@ -24,7 +24,13 @@ This section was written after a full read of the actual code. Where it conflict
 - **D4 — Everything operational is logged in the ERP** (sales, quantities, production, inspection, packing, stock, dispatch, invoice drafts) and should be available as analytics at "fingertips" level.
 - **D5 — Analytics and management data are visible only to `board` and `admin`.**
 - **D6 — Hierarchical role control (approved 12 Dec 2026).** Roles: `admin` > `board` > `manager` > `staff`. Admin: everything incl. user management (admin only). Board: monitors statistics and company performance (plus everything a manager can do). Manager: most decisions (approvals incl. PO approval, prices, orders, invoice drafts). Staff: full data entry across operations; no analytics and no prices. Matrix in §17 P2-A.
-- **D7 — Invoice PDF, payment reminders and credit terms are handled in Tally** and are out of ERP scope unless re-opened by the owner.
+- **D7 — Invoice PDF is produced by Tally.** (Credit terms and payment reminders were re-opened on 13 Dec 2026, see D11.)
+- **D8 — Goods receipt (13 Dec 2026).** A GRN adds stock only when a manager explicitly approves it (DRAFT → APPROVED); stock is matched by the material source (SM code) and store. Approved GRNs can be cancelled only while their stock is unused. `SalesOrder` resume → `DRAFT` is intended: re-approval is explicit.
+- **D9 — Raw material stock control (13 Dec 2026).** Each raw material has a **minimum stock** (alert threshold: alert when total store stock ≤ it) and an **MOQ** (`reorder_quantity`, the quantity to order when restocking); both required on create, editable anytime. Alerts stay open in the notification centre until a stock inward lifts the material above its minimum (later: live PO status).
+- **D10 — Job card materials (13 Dec 2026).** Lines are copied exactly from the recipe; an employee changes one material by +/- quantity or +/- %, and every other line scales in proportion. The store quantity per material is shown in its stock unit (KG↔GRAM, LITRE↔ML/CC automatic; weight↔volume via `kg_per_litre` on the raw material). Issue from store is pre-filled FIFO across vendors/stores and the store person may change the split. Shortages are alerted.
+- **D11 — Payments are semi-automatic (13 Dec 2026, amends D3/D7).** Tally still accounts invoices and payments. The ERP keeps customer credit days, computes due dates, raises due/overdue reminders, and a manager marks each Tally invoice paid or unpaid by hand.
+- **D12 — No hardcoded business data.** Company details, GST state, credit days, reminder window, minimum stock and MOQ all come from masters.
+- **D13 — Deployment.** Local production-level testing first; AWS later. Keep code database-agnostic (PostgreSQL target). Production planning (machines, capacity) is deferred until machine data exists.
 
 ## 0.2 Verified State of the Code
 
@@ -33,6 +39,7 @@ This section was written after a full read of the actual code. Where it conflict
 - After the dispatch-continuity fix (12 Dec 2026): **163 backend tests pass** (+3 in `dispatch/tests.py`), `tsc` clean, `npm run build` succeeds. `components/dispatch/dispatch-form.tsx` has 13 pre-existing ESLint errors (`any`, setState in effect); not touched while Dispatch is frozen.
 - After the sign-in fix (13 Dec 2026): **193 backend tests pass** (+7 in `authentication/tests.py`).
 - After P2-A (12 Dec 2026): 175 tests. After P2-B activity log (13 Dec 2026): **186 backend tests pass** (+11 in `activity_log/tests.py`), `tsc` clean, ESLint clean on new files, `npm run build` succeeds (route `/activity`). Dev DB backup before P2-B: `backend/backups/db_before_activity_log_2026-12-13_*.sqlite3`.
+- **13 Dec 2026 — stock, materials, payments (commits `daf8a4d`…`4d0ca40`): 240 backend tests pass**, `tsc` clean, `npm run build` succeeds (routes `/alerts`, `/invoices`, `/settings/company`). Browser-verified: job card scale +1 KG (+50%) preview and save, FIFO issue 3 KG (stock 164 → 161), return 3 KG, register mark-in-Tally → overdue → mark paid, customer credit days edit. Dev DB backups before these stages: `backend/backups/db_before_materials_2026-12-13_*`. Test records left in the dev DB: invoice `INV-DSP-20261212-002-02` posted as Tally `TEST/OVERDUE-1` (paid 13 Dec) on test order `SO-2026-00027`.
 - **Dev DB cleaned (12 Dec 2026).** Backup: `backend/backups/db_before_cleanup_2026-12-12_21-16.sqlite3`. Removed all records created by the old import-time scripts (1,228 sales orders, 36 customers, 65 products, 31 users and their production/inspection/packet/dispatch/invoice chains). Kept: sales orders `SO-2026-00001`–`00026` (customers Oneplus, Arvind; products 1–6) and their chains, all purchase/raw-material/recipe/GRN/inventory data, users `admin@example.com` and `auditor@vrt.com`. FK and integrity checks clean.
 - **Local test users:** `python manage.py seed_dev_users` creates `admin|board|manager|staff@veritas.test`; passwords are generated into `backend/dev_test_users.local.json` (git-ignored). Refuses to run with `DEBUG=False`.
 - **Run locally:** `.claude/launch.json` defines `backend` (runserver :8000) and `frontend` (next dev :3000).
@@ -51,8 +58,8 @@ This section was written after a full read of the actual code. Where it conflict
 4. **Invoice amounts (before P1-T1)** were `dispatched qty × unit_price` only: no GST, and `agreed_excess_unit_price` ignored.
 5. **Manual invoice API (before P1-T1)** bypassed the dispatched-quantity cap (item serializer did not accept `dispatch_item`), allowed invoices with no dispatch, crashed when `sales_order` was null, and let any logged-in user create/edit invoices.
 6. `SalesInvoiceSerializer` **does** expose `dispatch`; the dispatch page's invoice-number prefix matching is only a fallback.
-7. Company state for GST is hardcoded as `"Karnataka"` in `core/services/company.py`.
-8. `Production.generate_materials()` copies each recipe item quantity as-is; it is not scaled by planned quantity.
+7. ~~Company state for GST hardcoded as `"Karnataka"`.~~ Fixed 13 Dec 2026: `company.CompanyProfile` (Settings → Company), also used by the sales order form.
+8. `Production.generate_materials()` copies each recipe item quantity as-is (owner decision D10: copy exactly, then scale by hand on the job card; `recipe_quantity` keeps the original).
 9. `SalesOrder.customer_po_id` is a bare integer with no PO model behind it.
 10. A pre-existing `frontend/lib/api/invoicing-client.ts` used query filters the backend ignored and typed fields no serializer returned (corrected in P1-T1).
 11. Django `SECRET_KEY` is a committed development key in `core/settings.py`; must be moved to environment config before any deployment.
@@ -973,7 +980,7 @@ Each stage: inspect code first, implement, run backend tests + `tsc` + productio
 Draft generation from dispatch with order rate, excess rate and GST; quantity adjustment within dispatched quantity; DRAFT → POSTED_TO_TALLY with Tally reference; activity logging; corrected frontend client; dispatch detail integration.
 
 ### P1-T2 — Invoice Draft Register
-**Status: PLANNED**
+**Status: IMPLEMENTED 13 Dec 2026 as part of P3 (see below)**
 `/invoices` page: drafts pending Tally entry first, filters (customer, sales order, dispatch, draft status), totals from backend values only, link to dispatch, "Mark entered in Tally" from the list. Sidebar entry. Visibility follows P2-A.
 
 ### P2-A — Role Hierarchy and Access Control
@@ -1010,15 +1017,28 @@ Implementation:
 **Status: IMPLEMENTED 13 Dec 2026; awaiting review** (details in §18.5)
 One entry per successful API write via `activity_log.middleware.ActivityLogMiddleware`; sign-in/out (incl. failed attempts) logged; board/admin API `/api/activity-logs/` and viewer page `/activity`.
 
+### P3 — Stock, Materials and Payment Reminders (13 Dec 2026)
+**Status: IMPLEMENTED; awaiting owner review.** Decisions D8–D13.
+
+- **Company master** — `backend/company/` singleton `CompanyProfile` (legal/trade name, GSTIN, PAN, state, state code, addresses, contact, `payment_reminder_days`). `GET /api/company-profile/` (staff+), `PUT/PATCH` admin. Frontend `/settings/company`. Prefills PO billing/shipping.
+- **Raw materials** — `minimum_quantity` (minimum stock) and `reorder_quantity` (MOQ) required; `kg_per_litre` optional. `raw_materials/units.py` converts units (4 dp, `STOCK_PLACES`). Recipes must use a unit convertible to the material's base unit.
+- **Stock engine** — `inventory/stock.py move_stock()` is the only writer of raw material stock: atomic, row-locked, refuses outward beyond available, writes the immutable `StockLedger`, then re-evaluates alerts. Invariant checked by `manage.py check_stock_integrity` (stock row == ledger IN − OUT). Manual adjustments: `POST /api/stock-ledger/adjust/` (manager, remarks required).
+- **GRN** — statuses DRAFT / APPROVED / CANCELLED. `grn/services.py approve_grn` (DRAFT only, PO approved/partially received, within pending PO qty after unit conversion, updates PO lines and status, PURCHASE_IN stock) and `cancel_grn` (APPROVED → GRN_REVERSAL only if stock unused).
+- **Alerts** — `backend/alerts/`: one OPEN alert per condition key with an event history. Kinds: LOW_STOCK (message includes open job card demand and a suggested order ≥ MOQ), MATERIAL_SHORTAGE (per job card material line; oldest job card served first), PAYMENT_DUE, PAYMENT_OVERDUE (managers+ only). `GET /api/alerts/`, `/api/alerts/summary/`; notification bell in the top bar, `/alerts` page. `manage.py refresh_alerts` re-checks everything; payment alerts are also refreshed when alerts are read (at most every 10 minutes per process).
+- **Job card materials** — `production/materials.py`; API on `/api/production/{id}/`: `materials/`, `scale-materials/` (`{anchor, mode: quantity|percent, value, preview}`), `issue-suggestion/`, `issue-materials/`, `return-materials/` (staff+). Issue = PRODUCTION_CONSUMPTION, return = PRODUCTION_RETURN to the lot issued from; `issued_quantity` in the stock unit. Scaling below issued quantity is refused. Completed/cancelled job cards are closed (their shortage alerts close). Frontend: "Raw materials" card on the job card page.
+- **Credit and payments** — `Customer.credit_days` (backfilled from the credit terms text; empty = no due date). On "entered in Tally" the invoice snapshots `credit_days` and `due_date = tally_invoice_date + credit_days`. `POST /api/invoices/{id}/mark-payment/` (`{paid, paid_on, remarks}`, Tally invoices only). `GET /api/invoices/summary/` and filters `payment_status`, `overdue`.
+- **P1-T2 Invoice register** — `/invoices` (manager+, sidebar "Invoices"): drafts to enter in Tally first, views All / To enter in Tally / Unpaid / Overdue / Paid, customer filter, totals from the backend, row actions (mark entered in Tally, mark paid/unpaid).
+- Tests: `company/tests.py` (6), `raw_materials/tests.py` (7), `inventory/tests.py` (16), `production/tests_materials.py` (11), `invoicing/tests_payment_reminders.py` (6), `sales/tests.py` (1).
+- Not done: purchase order live status in alerts (planned with the PO review), production planning (D13), dashboard analytics (P2-C).
+
 ### P2-C — Analytics and Management Dashboards (owner/admin only)
 **Status: PLANNED; AFTER P2-A AND P2-B**
 Fix dashboard overview (auth, remove mock efficiency, use effective targets). Decide whether to route or remove the unrouted `reporting` views. Sales, quantity, production, quality, stock and dispatch analytics derived only from transactional data.
 
 ### Deferred / needs owner review before any work
-- Payments in ERP (D3) — backend exists, no UI.
-- Invoice PDF, reminders, credit terms (D7) — Tally.
-- Recipe/BOM quantity scaling and material consumption (§18.2, §0.3 item 8).
-- Purchase / raw material / GRN / inventory review (§18.1) — code exists; audit before extending; inventory has no tests.
+- Full payment records in ERP (D11 keeps them in Tally; manual paid/unpaid only). P1-B1 payment backend unused.
+- Invoice PDF (D7) — Tally.
+- Purchase order review (§18.1): live PO status on shortage alerts, purchase requisitions.
 - Customer PO workflow (§18.4).
 - Production planning (§18.3).
 - PostgreSQL/AWS deployment, secret management, backups.
@@ -1197,22 +1217,24 @@ These are design possibilities, not approved requirements for the immediate invo
 
 The following must not be forgotten:
 
-1. Inventory app has no dedicated tests; test coverage remains a gap.
+1. ~~Inventory app has no dedicated tests.~~ `inventory/tests.py` (16) since 13 Dec 2026.
 2. SQLite does not provide PostgreSQL-style row-level locking. Production concurrency must be verified on the intended production database.
 3. `proxy.ts` is the Next.js 16 convention; do not apply outdated middleware assumptions.
-4. The Produced metric in an earlier frontend audit may not represent actual accepted production. Review its semantic definition.
-5. The frontend packet client may contain obsolete `MOVE_TO_STOCK` typing. Verify and clean in a separately authorised stage.
+4. ~~Produced metric semantics~~ — relabelled, see item 17.
+5. ~~Obsolete `MOVE_TO_STOCK` typing in the packet client~~ — removed 13 Dec 2026.
 6. Dashboard overview is partly mocked (§0.3 item 2); access fixed in P2-A.
 7. `reporting` views are not routed (§0.3 item 3).
-8. Company state hardcoded to Karnataka (§0.3 item 7).
-9. Recipe → JobCardMaterial quantities are not scaled by planned quantity (§0.3 item 8).
+8. ~~Company state hardcoded to Karnataka~~ — company master (P3).
+9. ~~Recipe → JobCardMaterial scaling~~ — manual proportional scaling on the job card (D10, P3).
 10. Development `SECRET_KEY` committed in settings (§0.3 item 11).
-11. `SalesOrder.order_number` uses `count() + 1`, which can collide after deletions.
-12. Two `allocate_stock_packet_to_order_service` functions exist (`packing/services.py` and `finished_stock/services.py`); confirm which one is live before touching allocation.
+11. ~~`SalesOrder.order_number` used `count() + 1` and a fixed year~~ — fixed 13 Dec 2026 (continues from the year's highest number).
+12. Two `allocate_stock_packet_to_order_service` functions: the live one is `finished_stock/services.py` (API and all tests). `packing/services.py` holds only an unused delegating wrapper; left in place (Phase 3E frozen).
 13. PostgreSQL concurrency testing remains deferred.
-14. GRN `approve` action sets `status = "APPROVED"`, which is not in `GRN.STATUS_CHOICES` (DRAFT/COMPLETED/CANCELLED); `GRNCreateUpdateSerializer.update` also checks for `APPROVED`. Pre-existing; needs a decision before the purchase/GRN review.
+14. ~~GRN `APPROVED` status not in choices~~ — fixed 13 Dec 2026 (DRAFT/APPROVED/CANCELLED, COMPLETED migrated to APPROVED; approval atomic, via services).
 15. ~~Sign-in backdoor~~ **Fixed 13 Dec 2026:** `LoginView` now accepts only the account's own password (email matched case-insensitively; inactive accounts refused), returns one generic "Invalid email or password." for every failure, no longer writes `login_debug.log`; `CookieJWTAuthentication` no longer prints tokens. Removed: shared passwords `admin`/`admin123`/`password` and the `admin` → `admin@…` prefix shortcut. Tests: `authentication/tests.py` (7). Accounts that only worked through the shared passwords need `python manage.py changepassword <email>`. Still open: no sign-in rate limiting; cookies are `secure=False` (set True behind HTTPS).
-16. `SalesOrder` `resume` returns an order to `DRAFT`, not to the status it had before the hold (seen in the activity log: CONFIRMED → ON_HOLD → DRAFT). Pre-existing; confirm whether intended.
+16. `SalesOrder` `resume` returns an order to `DRAFT` — intended (owner, 13 Dec 2026): re-approval is explicit.
+17. The frontend "Produced" figures were relabelled (13 Dec 2026): job card → "Inspected" (accepted + rejected); sales line → "Planned on job cards" (sum of job card planned quantities). API field names unchanged.
+18. Dashboard overview still returns a fixed efficiency (98.2) — P2-C.
 
 ---
 
@@ -1275,16 +1297,16 @@ A stage is not frozen until its implementation report has been reviewed and appr
 | 13 | P1-B1 backend payment integrity | Frozen; unused (payments in Tally) |
 | 14 | Code audit + git baseline (12 Dec 2026) | Done (`af258c9`) |
 | 15 | P1-T1 Tally invoice drafts | Implemented; awaiting review |
-| 16 | P1-T2 Invoice draft register | Planned |
+| 16 | P1-T2 Invoice draft register | Implemented (13 Dec 2026, in P3); awaiting review |
 | 17 | P2-A Role hierarchy / access control | Implemented (12 Dec 2026); awaiting review |
 | 18 | P2-B Activity log coverage | Implemented (13 Dec 2026); awaiting review |
 | 19 | P2-C Analytics and dashboards (owner/admin) | Planned |
-| 20 | Recipe/BOM scaling and material consumption | Needs review |
-| 21 | Purchase/raw material/GRN/inventory review | Needs review |
+| 20 | P3 company master, stock engine, GRN-to-stock, alerts, job card materials, payment reminders | Implemented (13 Dec 2026); awaiting review |
+| 21 | Purchase order review (live PO status on alerts, requisitions) | Needs design |
 | 22 | Customer PO workflow | Needs design |
 | 23 | Production planning/availability | Needs design |
-| 24 | Payments in ERP | Deferred (Tally) |
-| 25 | Invoice PDF, reminders | Out of scope (Tally) |
+| 24 | Full payment records in ERP | Deferred (D11: manual paid/unpaid only) |
+| 25 | Invoice PDF | Out of scope (Tally) |
 | 26 | PostgreSQL/AWS deployment, secrets, backups | Future |
 
 ---
@@ -1357,15 +1379,15 @@ The ERP should be considered operationally complete only when the following end-
 - Core foundation, Product Master, core Sales/Production, Batch, Inspection and rejection, Packing, Finished Stock, Dispatch, Phase 3A–3E, P0/P0.1, P1-B1 (payments; unused).
 
 **Implemented, awaiting review:**
-- P1-T1 Tally invoice drafts.
+- P1-T1 Tally invoice drafts; P2-A roles; P2-B activity log; P3 stock, job card materials, alerts, credit days and payment reminders, invoice register (P1-T2).
 
 **Next:**
-- P2-A role hierarchy and P2-B activity log implemented (awaiting review) → P1-T2 invoice draft register → P2-C board/admin analytics.
+- Owner review of P1-T1 … P3 → P2-C board/admin analytics → purchase order review.
 
 **Needs review before any work:**
-- Recipe/BOM scaling, material consumption, purchase/raw material/GRN/inventory, Customer PO, planning.
+- Purchase order workflow review, Customer PO, production planning (needs machine data).
 
 **Out of ERP scope while Tally owns them:**
-- Invoice issuing and PDF, payments, credit terms, reminders.
+- Invoice issuing and PDF, payment accounting (the ERP only tracks paid/unpaid and reminds, D11).
 
 **Primary development rule:** Do not redesign or disturb completed workflows. Follow the code and §0; review each stage, freeze approved work, proceed sequentially.
