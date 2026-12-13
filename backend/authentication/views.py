@@ -14,6 +14,9 @@ from rest_framework_simplejwt.tokens import (
 
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from activity_log.middleware import client_ip
+from activity_log.utils import log_activity
+
 
 
 # =====================================================
@@ -58,6 +61,14 @@ class LoginView(APIView):
             pass
 
         if not user:
+            log_activity(
+                user=None,
+                action="LOGIN",
+                module="Auth",
+                reference_id=target_user.pk if target_user else "-",
+                description=f"Failed sign-in attempt for '{email[:100]}'.",
+                ip_address=client_ip(request),
+            )
             if not target_user:
                 error_msg = f"User '{email}' not found. Registered user is admin@example.com (or 'admin')."
             else:
@@ -69,6 +80,15 @@ class LoginView(APIView):
                 },
                 status=status.HTTP_401_UNAUTHORIZED,
             )
+
+        log_activity(
+            user=user,
+            action="LOGIN",
+            module="Auth",
+            reference_id=user.pk,
+            description=f"{user.email} signed in.",
+            ip_address=client_ip(request),
+        )
 
         refresh = RefreshToken.for_user(user)
 
@@ -198,6 +218,15 @@ class LogoutView(APIView):
 
                 token.blacklist()
 
+            if request.user.is_authenticated:
+                log_activity(
+                    user=request.user,
+                    action="LOGOUT",
+                    module="Auth",
+                    reference_id=request.user.pk,
+                    description=f"{request.user.email} signed out.",
+                    ip_address=client_ip(request),
+                )
             response = Response(
                 {
                     "detail":

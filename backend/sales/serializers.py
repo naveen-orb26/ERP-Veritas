@@ -396,6 +396,10 @@ class SalesOrderCreateUpdateSerializer(
 
         fields = [
 
+            "id",
+
+            "order_number",
+
             "customer",
 
             "order_date",
@@ -411,6 +415,15 @@ class SalesOrderCreateUpdateSerializer(
             "remarks",
 
             "lines",
+        ]
+
+        # Returned after create so clients (and the activity log) can
+        # reference the new order.
+        read_only_fields = [
+
+            "id",
+
+            "order_number",
         ]
 
     # =================================================

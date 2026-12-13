@@ -92,9 +92,17 @@ from recipes.views import (
 from sampling.views import (
     DevelopmentSampleViewSet,
 )
+from activity_log.views import (
+    ActivityLogViewSet,
+)
 
 
 router = DefaultRouter()
+router.register(
+    r"activity-logs",
+    ActivityLogViewSet,
+    basename="activity-log",
+)
 
 # =====================================================
 # PRODUCTION

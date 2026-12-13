@@ -31,6 +31,7 @@ This section was written after a full read of the actual code. Where it conflict
 - Baseline (before P1-T1): Django check clean, no pending migrations, 147 backend tests pass, `tsc --noEmit` clean.
 - After P1-T1: **160 backend tests pass** (147 + 13 in `invoicing/tests_tally_drafts.py`), `tsc` clean, ESLint clean on changed files, `npm run build` succeeds. The test run no longer touches the dev DB.
 - After the dispatch-continuity fix (12 Dec 2026): **163 backend tests pass** (+3 in `dispatch/tests.py`), `tsc` clean, `npm run build` succeeds. `components/dispatch/dispatch-form.tsx` has 13 pre-existing ESLint errors (`any`, setState in effect); not touched while Dispatch is frozen.
+- After P2-A (12 Dec 2026): 175 tests. After P2-B activity log (13 Dec 2026): **186 backend tests pass** (+11 in `activity_log/tests.py`), `tsc` clean, ESLint clean on new files, `npm run build` succeeds (route `/activity`). Dev DB backup before P2-B: `backend/backups/db_before_activity_log_2026-12-13_*.sqlite3`.
 - **Dev DB cleaned (12 Dec 2026).** Backup: `backend/backups/db_before_cleanup_2026-12-12_21-16.sqlite3`. Removed all records created by the old import-time scripts (1,228 sales orders, 36 customers, 65 products, 31 users and their production/inspection/packet/dispatch/invoice chains). Kept: sales orders `SO-2026-00001`–`00026` (customers Oneplus, Arvind; products 1–6) and their chains, all purchase/raw-material/recipe/GRN/inventory data, users `admin@example.com` and `auditor@vrt.com`. FK and integrity checks clean.
 - **Local test users:** `python manage.py seed_dev_users` creates `admin|board|manager|staff@veritas.test`; passwords are generated into `backend/dev_test_users.local.json` (git-ignored). Refuses to run with `DEBUG=False`.
 - **Run locally:** `.claude/launch.json` defines `backend` (runserver :8000) and `frontend` (next dev :3000).
@@ -43,7 +44,7 @@ This section was written after a full read of the actual code. Where it conflict
 
 ## 0.3 Discrepancies Found Between Older Docs and Code
 
-1. **Activity log coverage is minimal.** `log_activity` is called only from invoice/payment views. Sales, production, inspection, packing, stock, rework and dispatch write no activity log entries.
+1. ~~Activity log coverage is minimal.~~ Fixed in P2-B (13 Dec 2026): every successful API write is logged, see §18.5.
 2. **Dashboard overview (`/api/dashboard/overview/`) was `AllowAny`** (now board/admin only, P2-A), returns a hardcoded "efficiency 98.2", and counts open lines against the original `quantity` instead of `effective_fulfilment_target`.
 3. **`reporting` app views exist but are not routed** in `core/urls.py`; they are unreachable dead code.
 4. **Invoice amounts (before P1-T1)** were `dispatched qty × unit_price` only: no GST, and `agreed_excess_unit_price` ignored.
@@ -1005,8 +1006,8 @@ Implementation:
 - Not done / follow-ups: no ERP user-management screen (Django admin only); activity-log viewer is P2-B; unrouted `reporting` views are not wired; Django admin access still depends on `is_staff`, not role.
 
 ### P2-B — Activity Log Coverage
-**Status: PLANNED**
-Add `log_activity` to every state-changing operation: sales order create/confirm/hold/cancel, surplus/shortage decisions, production request/job card/batch/stage transitions, inspection, scrap resolution, packing, stock allocation, rework, dispatch create/confirm/deliver. Add an activity log viewer (owner/admin). No duplicate entries.
+**Status: IMPLEMENTED 13 Dec 2026; awaiting review** (details in §18.5)
+One entry per successful API write via `activity_log.middleware.ActivityLogMiddleware`; sign-in/out (incl. failed attempts) logged; board/admin API `/api/activity-logs/` and viewer page `/activity`.
 
 ### P2-C — Analytics and Management Dashboards (owner/admin only)
 **Status: PLANNED; AFTER P2-A AND P2-B**
@@ -1099,21 +1100,22 @@ Potential scope:
 Earlier planning distinguished Customer PO, Sales Order and Sales Order Lines. The exact relationship and workflow must be finalised before implementation.
 
 ## 18.5 Activity Log and Audit
-**Status: FOUNDATION EXISTS; COVERAGE MINIMAL (see §0.3 item 1) — scheduled as P2-B**
+**Status: IMPLEMENTED (P2-B, 13 Dec 2026); awaiting review**
 
-Model: `activity_log.ActivityLog` (user, action, module, reference_id, description, ip_address, timestamp). Helper: `activity_log.utils.log_activity(...)`.
+Model: `activity_log.ActivityLog` (user, action, module, reference_id, description, ip_address, timestamp). Helper: `activity_log.utils.log_activity(...)`. No schema change in P2-B.
 
-Currently logged: invoice draft generate/adjust/post/delete (P1-T1), payment create/update/delete (P1-B1). Nothing else.
+How it is written (one entry per operation, no duplicates):
+- `activity_log/middleware.py` — `ActivityLogMiddleware` (last in `MIDDLEWARE`) logs every **successful (2xx) POST/PUT/PATCH/DELETE under `/api/`**: user, client IP, module, `reference_id` = record pk, and a readable description with the record's own reference (order/dispatch/job card/batch/packet… number), the before → after values of changed fields for detail routes, and the submitted values for creates (password/token fields never copied). Failed (4xx/5xx) and denied requests and all reads are not logged. A failure while logging is written to the server log and never breaks the operation.
+- `activity_log/registry.py` — module names, action mapping (e.g. `confirm`→APPROVE, `mark_dispatched`→STATUS_CHANGE "dispatch confirmed", `resolve_surplus`→UPDATE) and the skip lists. Unlisted viewsets are still logged under a name derived from their class.
+- Skipped by the middleware because they log themselves: invoice drafts and `POST /dispatch/{id}/generate-invoice/` (`invoicing/services.py`, module `SalesInvoice`), payments (`invoicing/views.py`), sign-in/out (`authentication/views.py`, module `Auth`, incl. failed sign-in attempts with no user).
+- Covered therefore: sales orders (all actions incl. surplus/shortage decisions), customers, products, recipes, samples, vendors, raw materials, material sources, warehouses, stock ledger, POs, GRNs, production requests, job cards, batches and stage start/complete, inspection and rejection resolution, packets/generation/pack-reserved/send-to-rework, finished-stock allocation, rework (create/loss/QC/cancel), dispatch create/confirm/deliver.
+- Not covered: writes done outside the API (Django admin, management commands, shell scripts). Production closure/reopen has no API endpoint yet.
+- `POST /api/sales-orders/` now returns `id` and `order_number` (read-only) so the new order can be referenced.
 
-P2-B must cover:
-- Sales Order creation and status changes; surplus and shortage decisions; production closure/reopen.
-- Production request, Job Card, batch and stage transitions.
-- Inspection, scrap resolution.
-- Packing, stock allocation, reserved-stock packing, rework.
-- Dispatch create, confirm (PREPARED → DISPATCHED), delivery.
-- Purchase/GRN operations.
-
-Audit logs should identify user, action, module, reference ID, timestamp, description and IP address where available. Do not duplicate audit records.
+Reading it (board and admin only, D5):
+- `GET /api/activity-logs/` — read-only, newest first, 50 per page (`page`, `page_size` ≤ 200). Filters: `module`, `action`, `user` (id or email fragment), `reference_id`, `q` (description text or reference), `date_from` / `date_to` (YYYY-MM-DD in server time, or an ISO timestamp with offset). `GET /api/activity-logs/facets/` gives modules, actions and users for filter menus.
+- Frontend `/activity` (`app/activity/page.tsx`, `requireRole("board")`), sidebar "Activity Log" under Overview, hidden for manager/staff. Filters use the viewer's own time zone; timestamps shown in local time; module references link to the record's page.
+- Tests: `activity_log/tests.py` (11).
 
 ## 18.6 Workforce and Machine Tracking
 **Status: LIMITED / FUTURE SCOPE**
@@ -1208,6 +1210,8 @@ The following must not be forgotten:
 12. Two `allocate_stock_packet_to_order_service` functions exist (`packing/services.py` and `finished_stock/services.py`); confirm which one is live before touching allocation.
 13. PostgreSQL concurrency testing remains deferred.
 14. GRN `approve` action sets `status = "APPROVED"`, which is not in `GRN.STATUS_CHOICES` (DRAFT/COMPLETED/CANCELLED); `GRNCreateUpdateSerializer.update` also checks for `APPROVED`. Pre-existing; needs a decision before the purchase/GRN review.
+15. **Security (pre-existing, not changed): `authentication/views.py` `LoginView` accepts the passwords `admin`, `admin123` and `password` for ANY existing account**, matches `admin` to `admin@…` by prefix, tells callers which accounts exist and which passwords are valid, and appends every attempt to `backend/login_debug.log`. `CookieJWTAuthentication` prints access tokens to stdout. Must be removed before any shared or deployed environment; awaiting owner decision.
+16. `SalesOrder` `resume` returns an order to `DRAFT`, not to the status it had before the hold (seen in the activity log: CONFIRMED → ON_HOLD → DRAFT). Pre-existing; confirm whether intended.
 
 ---
 
@@ -1272,7 +1276,7 @@ A stage is not frozen until its implementation report has been reviewed and appr
 | 15 | P1-T1 Tally invoice drafts | Implemented; awaiting review |
 | 16 | P1-T2 Invoice draft register | Planned |
 | 17 | P2-A Role hierarchy / access control | Implemented (12 Dec 2026); awaiting review |
-| 18 | P2-B Activity log coverage | Planned |
+| 18 | P2-B Activity log coverage | Implemented (13 Dec 2026); awaiting review |
 | 19 | P2-C Analytics and dashboards (owner/admin) | Planned |
 | 20 | Recipe/BOM scaling and material consumption | Needs review |
 | 21 | Purchase/raw material/GRN/inventory review | Needs review |
@@ -1355,7 +1359,7 @@ The ERP should be considered operationally complete only when the following end-
 - P1-T1 Tally invoice drafts.
 
 **Next:**
-- P2-A role hierarchy implemented (awaiting review) → P1-T2 invoice draft register → P2-B activity log coverage → P2-C board/admin analytics.
+- P2-A role hierarchy and P2-B activity log implemented (awaiting review) → P1-T2 invoice draft register → P2-C board/admin analytics.
 
 **Needs review before any work:**
 - Recipe/BOM scaling, material consumption, purchase/raw material/GRN/inventory, Customer PO, planning.

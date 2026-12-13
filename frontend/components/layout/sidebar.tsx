@@ -24,6 +24,7 @@ import {
   Activity,
   LucideIcon,
   Wrench,
+  History,
 } from "lucide-react"
 
 import { useUI } from "@/providers/ui-provider"
@@ -49,6 +50,11 @@ export const navigationGroups: NavGroup[] = [
         title: "Dashboard",
         href: "/",
         icon: LayoutDashboard,
+      },
+      {
+        title: "Activity Log",
+        href: "/activity",
+        icon: History,
       },
     ],
   },
@@ -169,15 +175,20 @@ export const navigationGroups: NavGroup[] = [
  * limits what each role may change); the overview entry is the analytics
  * dashboard for board/admin and a role workspace for everyone else.
  */
+const ANALYTICS_ONLY = new Set(["/activity"])
+
 export function getNavigationGroups(role?: string): NavGroup[] {
   if (canViewAnalytics(role)) {
     return navigationGroups
   }
+  // Analytics and audit pages (D5) are board/admin only.
   return navigationGroups.map((group) => ({
     ...group,
-    items: group.items.map((item) =>
-      item.href === "/" ? { ...item, title: "Home" } : item
-    ),
+    items: group.items
+      .filter((item) => !ANALYTICS_ONLY.has(item.href))
+      .map((item) =>
+        item.href === "/" ? { ...item, title: "Home" } : item
+      ),
   }))
 }
 
