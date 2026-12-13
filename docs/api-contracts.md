@@ -12,7 +12,7 @@ Every endpoint under `/api/`, generated from the URL configuration and the views
 
 ## Contents
 
-[api-root](#api-root) · [activity-logs](#activity-logs) · [alerts](#alerts) · [auth](#auth) · [batch-stages](#batch-stages) · [company-profile](#company-profile) · [customers](#customers) · [dashboard](#dashboard) · [development-samples](#development-samples) · [dispatch](#dispatch) · [grns](#grns) · [inspection](#inspection) · [inspections](#inspections) · [invoices](#invoices) · [material-sources](#material-sources) · [packets](#packets) · [payments](#payments) · [pending-sales-order-lines](#pending-sales-order-lines) · [production-batches](#production-batches) · [production-requests](#production-requests) · [production](#production) · [products](#products) · [purchase-orders](#purchase-orders) · [raw-material-inventory](#raw-material-inventory) · [raw-materials](#raw-materials) · [recipes](#recipes) · [sales-order-lines](#sales-order-lines) · [sales-orders](#sales-orders) · [scrap-logs](#scrap-logs) · [scraps](#scraps) · [stock-ledger](#stock-ledger) · [stock-movements](#stock-movements) · [stock-rework](#stock-rework) · [stock](#stock) · [vendors](#vendors) · [warehouses](#warehouses)
+[api-root](#api-root) · [activity-logs](#activity-logs) · [alerts](#alerts) · [auth](#auth) · [batch-stages](#batch-stages) · [company-profile](#company-profile) · [customers](#customers) · [dashboard](#dashboard) · [development-samples](#development-samples) · [dispatch](#dispatch) · [grns](#grns) · [inspection](#inspection) · [inspections](#inspections) · [invoices](#invoices) · [material-sources](#material-sources) · [packets](#packets) · [payments](#payments) · [pending-sales-order-lines](#pending-sales-order-lines) · [production-batches](#production-batches) · [production-requests](#production-requests) · [production](#production) · [products](#products) · [purchase-orders](#purchase-orders) · [raw-material-inventory](#raw-material-inventory) · [raw-materials](#raw-materials) · [recipes](#recipes) · [sales-order-lines](#sales-order-lines) · [sales-orders](#sales-orders) · [scrap-logs](#scrap-logs) · [scraps](#scraps) · [setup-status](#setup-status) · [stock-ledger](#stock-ledger) · [stock-movements](#stock-movements) · [stock-rework](#stock-rework) · [stock](#stock) · [users](#users) · [vendors](#vendors) · [warehouses](#warehouses)
 
 ## api-root
 
@@ -61,8 +61,12 @@ Every endpoint under `/api/`, generated from the URL configuration and the views
 | Method | Path | Action | Min. role | Serializer | Notes |
 |---|---|---|---|---|---|
 | GET | `/api/company-profile/` |  | staff |  |  |
-| PUT | `/api/company-profile/` |  | admin |  |  |
-| PATCH | `/api/company-profile/` |  | admin |  |  |
+| GET | `/api/company-profile/changes/` | list | board | CompanyProfileChangeSerializer |  |
+| POST | `/api/company-profile/changes/` | create | board | CompanyProfileChangeSerializer | Propose a change: {field: value, ..., reason}. Needs the other role to approve. |
+| GET | `/api/company-profile/changes/{pk}/` | retrieve | board | CompanyProfileChangeSerializer |  |
+| POST | `/api/company-profile/changes/{pk}/approve/` | approve | board | CompanyProfileChangeSerializer | The other role (owner or admin) approves; the change is applied to the profile. |
+| POST | `/api/company-profile/changes/{pk}/cancel/` | cancel | board | CompanyProfileChangeSerializer | The proposer withdraws a pending change. |
+| POST | `/api/company-profile/changes/{pk}/reject/` | reject | board | CompanyProfileChangeSerializer | The other role rejects; the profile stays as it is. |
 
 ## customers
 
@@ -335,6 +339,12 @@ Every endpoint under `/api/`, generated from the URL configuration and the views
 | GET | `/api/scraps/` | list | staff | ScrapLogSerializer |  |
 | GET | `/api/scraps/{pk}/` | retrieve | staff | ScrapLogSerializer |  |
 
+## setup-status
+
+| Method | Path | Action | Min. role | Serializer | Notes |
+|---|---|---|---|---|---|
+| GET | `/api/setup-status/` |  | board |  |  |
+
 ## stock-ledger
 
 | Method | Path | Action | Min. role | Serializer | Notes |
@@ -374,6 +384,18 @@ Every endpoint under `/api/`, generated from the URL configuration and the views
 | POST | `/api/stock/{pk}/allocate/` | allocate_to_order | manager | FinishedStockPacketSerializer |  |
 | POST | `/api/stock/{pk}/pack/` | pack_reserved | staff | FinishedStockPacketSerializer |  |
 | POST | `/api/stock/{pk}/rework/` | send_to_rework | manager | FinishedStockPacketSerializer |  |
+
+## users
+
+| Method | Path | Action | Min. role | Serializer | Notes |
+|---|---|---|---|---|---|
+| GET | `/api/users/` | list | admin | UserSerializer |  |
+| POST | `/api/users/` | create | admin | UserCreateSerializer | Create a user with an initial password (share it with them; they keep it or ask for a reset). |
+| GET | `/api/users/{pk}/` | retrieve | admin | UserSerializer |  |
+| PUT | `/api/users/{pk}/` | update | admin | UserSerializer |  |
+| PATCH | `/api/users/{pk}/` | partial_update | admin | UserSerializer | Change full name, role or active. Guards keep at least one active admin. |
+| POST | `/api/users/{pk}/set-password/` | set_password | admin | SetPasswordSerializer | Set a new password for the user and sign them out everywhere. |
+| POST | `/api/users/{pk}/unlock/` | unlock | admin | UserSerializer | Clear the failed sign-in lock on this account. |
 
 ## vendors
 

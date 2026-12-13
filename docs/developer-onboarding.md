@@ -26,8 +26,9 @@ venv\Scripts\python.exe manage.py runserver 8000
   It refuses to run with `DEBUG` off.
 - The SQLite database is `backend/db.sqlite3` (git-ignored). Back it up before migrations that change data:
   `python manage.py backup_db` copies it to `backend/backups/` (git-ignored).
-- After a fresh database, fill in **Settings → Company** (GST state, GSTIN, addresses, payment reminder days,
-  financial year start month) before creating orders or purchase orders.
+- After a fresh database, follow the **setup checklist** on the dashboard (board/admin): create an owner (board)
+  and an admin user on `/users`, then complete **Settings → Company** (one of them submits, the other approves),
+  raw material minimum stock and customer credit days.
 
 ### Settings read from the environment
 

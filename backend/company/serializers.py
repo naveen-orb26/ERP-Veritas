@@ -2,7 +2,7 @@ import re
 
 from rest_framework import serializers
 
-from .models import CompanyProfile
+from .models import CompanyProfile, CompanyProfileChange
 
 GSTIN_RE = re.compile(r"^[0-9]{2}[A-Z0-9]{13}$")
 
@@ -43,3 +43,25 @@ class CompanyProfileSerializer(serializers.ModelSerializer):
         if gstin and code and gstin[:2] != code:
             raise serializers.ValidationError({"state_code": "Must match the first two digits of the GSTIN."})
         return attrs
+
+
+class CompanyProfileChangeSerializer(serializers.ModelSerializer):
+    status_display = serializers.CharField(source="get_status_display", read_only=True)
+    proposed_by_email = serializers.EmailField(source="proposed_by.email", read_only=True)
+    decided_by_email = serializers.EmailField(source="decided_by.email", read_only=True, default=None)
+    needs_role = serializers.SerializerMethodField()
+
+    class Meta:
+        model = CompanyProfileChange
+        fields = [
+            "id", "status", "status_display", "changes", "previous", "reason",
+            "proposed_by", "proposed_by_email", "proposed_by_role", "proposed_at",
+            "decided_by", "decided_by_email", "decided_at", "decision_note", "needs_role",
+        ]
+        read_only_fields = fields
+
+    def get_needs_role(self, obj):
+        """Role that must approve or reject a pending change."""
+        if obj.status != CompanyProfileChange.STATUS_PENDING:
+            return None
+        return "admin" if obj.proposed_by_role == "board" else "board"

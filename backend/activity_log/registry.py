@@ -41,6 +41,8 @@ MODULES = {
 # invoicing/views.py; sign-in/out are logged in authentication/views.py.
 SKIP_VIEWS = {
     "SalesInvoiceViewSet",
+    # Company profile changes log proposal/approval/rejection themselves.
+    "CompanyProfileChangeViewSet",
     "PaymentViewSet",
     "LoginView",
     "LogoutView",

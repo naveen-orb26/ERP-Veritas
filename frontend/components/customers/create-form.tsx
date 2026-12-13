@@ -817,6 +817,7 @@ import CreditDaysField, { creditDaysPayload } from "@/components/customers/credi
         </div>
 
         <CreditDaysField
+          required
           value={formData.credit_days}
           onChange={(value) => setFormData({ ...formData, credit_days: value })}
           error={Array.isArray(errors?.credit_days) ? errors.credit_days[0] : errors?.credit_days}

@@ -28,8 +28,8 @@ flowchart LR
 
 | Area | Apps | Responsibility |
 |---|---|---|
-| Access | `users`, `authentication`, `core` | Users and roles, sign-in (JWT cookies, failed-attempt limit), role permissions, price-hiding renderer, shared settings |
-| Masters | `company`, `customers`, `product_master`, `vendors`, `raw_materials` | Company profile, customers (incl. credit days), products (SR numbers), vendors, raw materials and their sources (SM codes) |
+| Access | `users`, `authentication`, `core` | Users and roles (admin screen `/users`), sign-in (JWT cookies, failed-attempt limit), role permissions, price-hiding renderer, shared settings |
+| Masters | `company`, `customers`, `product_master`, `vendors`, `raw_materials` | Company profile (owner + admin approval), setup checklist, customers (credit days required), products (SR numbers), vendors, raw materials and their sources (SM codes) |
 | Development | `sampling`, `recipes` | Development samples and their raw-material recipes |
 | Sales | `sales` | Sales orders and lines: the commercial source of truth (targets, surplus/shortage decisions, fulfilment) |
 | Production | `production` | Production requests, job cards, batches and stages, job card materials (scaling, store issue/return) |
@@ -58,6 +58,13 @@ flowchart LR
   response for staff.
 - The frontend mirrors the ranks in `lib/auth/roles.ts` for menus and page gates (`requireRole`), but the backend
   is what enforces them.
+
+### Owner + admin approval and setup (P4, D14)
+- Company profile changes are requests (`company.CompanyProfileChange`): the owner (board) or an admin proposes,
+  a user with the other role approves or rejects; only approved changes reach the profile.
+- `GET /api/setup-status/` drives the dashboard checklist (company profile, owner and admin logins, raw material
+  minimums, customer credit days).
+- Users are managed by admins at `/users`; Django admin access follows the role.
 
 ### Audit (P2-B)
 - `activity_log/middleware.py` records every successful API write (who, when, from where, what changed).

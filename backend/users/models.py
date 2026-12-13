@@ -28,6 +28,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     ]
 
     email = models.EmailField(unique=True)
+    full_name = models.CharField(max_length=150, blank=True, help_text="Shown in lists and approvals")
     role = models.CharField(max_length=20, choices=ROLE_CHOICES, default="staff")
 
     # Django-required fields

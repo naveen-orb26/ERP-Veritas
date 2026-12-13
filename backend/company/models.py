@@ -58,3 +58,47 @@ class CompanyProfile(models.Model):
 
     def __str__(self):
         return self.legal_name or self.trade_name or "Company profile"
+
+
+class CompanyProfileChange(models.Model):
+    """
+    A proposed change to the company profile. The owner (board) and the admin
+    must both agree: one proposes from their own login, a user with the other
+    role approves or rejects it from theirs. Only approved changes reach the
+    profile.
+    """
+
+    STATUS_PENDING = "PENDING"
+    STATUS_APPROVED = "APPROVED"
+    STATUS_REJECTED = "REJECTED"
+    STATUS_CANCELLED = "CANCELLED"
+    STATUS_CHOICES = [
+        (STATUS_PENDING, "Pending approval"),
+        (STATUS_APPROVED, "Approved"),
+        (STATUS_REJECTED, "Rejected"),
+        (STATUS_CANCELLED, "Cancelled"),
+    ]
+
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=STATUS_PENDING)
+    changes = models.JSONField(help_text="Field → new value (validated when proposed and again when approved)")
+    previous = models.JSONField(help_text="Field → value at the time of the proposal")
+    reason = models.CharField(max_length=255, blank=True)
+    proposed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    proposed_by_role = models.CharField(max_length=20)
+    proposed_at = models.DateTimeField(auto_now_add=True)
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decision_note = models.CharField(max_length=255, blank=True)
+
+    class Meta:
+        ordering = ["-proposed_at", "-id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["status"], condition=models.Q(status="PENDING"), name="one_pending_company_change"
+            )
+        ]
+
+    def __str__(self):
+        return f"Company profile change #{self.pk} ({self.status})"

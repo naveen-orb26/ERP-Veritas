@@ -30,6 +30,7 @@ This section was written after a full read of the actual code. Where it conflict
 - **D10 — Job card materials (13 Dec 2026).** Lines are copied exactly from the recipe; an employee changes one material by +/- quantity or +/- %, and every other line scales in proportion. The store quantity per material is shown in its stock unit (KG↔GRAM, LITRE↔ML/CC automatic; weight↔volume via `kg_per_litre` on the raw material). Issue from store is pre-filled FIFO across vendors/stores and the store person may change the split. Shortages are alerted.
 - **D11 — Payments are semi-automatic (13 Dec 2026, amends D3/D7).** Tally still accounts invoices and payments. The ERP keeps customer credit days, computes due dates, raises due/overdue reminders, and a manager marks each Tally invoice paid or unpaid by hand.
 - **D12 — No hardcoded business data.** Company details, GST state, credit days, reminder window, minimum stock and MOQ all come from masters.
+- **D14 — Setup data and owner + admin approval (13 Dec 2026).** Board and admin see a setup checklist (dashboard) until the company profile, an owner (board) login and an admin login, raw material minimum stock and customer credit days are complete. **Company profile changes need both the owner (board) and an admin**: one proposes from their own login, a user with the other role approves or rejects from theirs; nothing changes until approved (`company.CompanyProfileChange`). Customer credit days are required when a customer is created (0 = advance). User management is admin only, in the ERP (`/users`).
 - **D13 — Deployment.** Local production-level testing first; AWS later. Keep code database-agnostic (PostgreSQL target). Production planning (machines, capacity) is deferred until machine data exists.
 
 ## 0.2 Verified State of the Code
@@ -948,13 +949,13 @@ The frontend includes or has substantial integration for:
 ## Exact Status (13 Dec 2026)
 
 - Everything below is merged to `main` and pushed to GitHub; nothing is on an unmerged branch.
-- **Implemented, awaiting owner review**: P1-T1 Tally invoice drafts, P1-T2 invoice register, P2-A roles, P2-B activity log, P2-C dashboard, P3 (company master, stock engine, GRN-to-stock, alerts, job card materials, credit days and payment reminders), sign-in limit, frontend type/lint clean-up, rewritten `docs/`.
+- **Implemented, awaiting owner review**: P1-T1 Tally invoice drafts, P1-T2 invoice register, P2-A roles, P2-B activity log, P2-C dashboard, P3 (company master, stock engine, GRN-to-stock, alerts, job card materials, credit days and payment reminders), P4 (setup checklist, owner + admin approval of company profile changes, user management), sign-in limit, frontend type/lint clean-up, rewritten `docs/`.
 - The old P1-B2 plan (invoice registry/detail, payment recording/history UI, invoice PDF) is **superseded** by §0.1 decisions D1–D3, D7 and D11.
 
 ## Next
 
 - Owner review of the stages above, then freeze them.
-- Owner data entry before real use: company profile (Settings → Company), raw material minimum stock / MOQ, customer credit days, password reset for accounts that relied on the removed shared passwords.
+- Owner data entry before real use, prompted by the dashboard setup checklist: company profile (owner + admin approve), raw material minimum stock / MOQ, customer credit days, password reset (on `/users`) for accounts that relied on the removed shared passwords.
 - Local production-level testing with real data (D13), then the deployment checklist in `docs/architecture-overview.md` §5.
 - On hold by the owner: purchase order review (§18.1). Needs design: customer PO (§18.4), production planning (§18.3).
 
@@ -979,8 +980,9 @@ Roles (`users.User.role`, highest first): **admin > board > manager > staff**. M
 
 | Area | Admin | Board | Manager | Staff |
 |---|---|---|---|---|
-| Users and roles (Django admin; no ERP UI yet) | ✓ | – | – | – |
+| Users and roles (`/users`; Django admin access follows the role) | ✓ | – | – | – |
 | Customers, products, recipes, vendors, raw materials, warehouses | edit | edit | edit | view |
+| Company profile (owner + admin: one proposes, the other approves, D14) | ✓ | ✓ | view | view |
 | Sales orders (create/edit/confirm/hold/resume/cancel, prices) | ✓ | ✓ | ✓ | view, **no prices** |
 | Customer decisions (resolve-surplus, resolve-shortage, production closure/reopen) | ✓ | ✓ | ✓ | – |
 | Production requests and job cards | ✓ | ✓ | ✓ | view |
@@ -1000,7 +1002,7 @@ Implementation:
 - `grn/serializers.py` — for staff, `unit_cost` always comes from the matching PO line and `status` is ignored (approval only via the manager action); staff cannot edit a non-draft GRN.
 - Frontend: `lib/auth/roles.ts` (mirrors the ranks), `requireRole()` in `lib/auth/require-auth.ts`, manager-only `layout.tsx` gates on every create/edit route of manager-owned modules (redirect to `/?denied=manager` with a notice), role-aware sidebar ("Dashboard" for board/admin, "Home" workspace for others), and staff views without prices or manager actions (sales list/detail, dispatch detail, PO list/detail, GRN detail/form). `lib/format-money.ts` shows "—" for hidden amounts. The dashboard fetch now sends the session cookie.
 - Tests: `core/tests_roles.py` (12 tests: hierarchy, dashboard, no price leaks for staff, order decisions, masters, production planning, PO/GRN approval, invoice drafts, GRN cost-from-PO).
-- Not done / follow-ups: no ERP user-management screen (Django admin only); Django admin access still depends on `is_staff`, not role. (Activity-log viewer: done in P2-B; `reporting` views: removed in P2-C.)
+- Follow-ups done: user management screen `/users` (13 Dec 2026, D14) — Django admin access now follows the role for users edited there; activity-log viewer (P2-B); `reporting` views removed (P2-C).
 
 ### P2-B — Activity Log Coverage
 **Status: IMPLEMENTED 13 Dec 2026; awaiting review** (details in §18.5)
@@ -1027,6 +1029,14 @@ One entry per successful API write via `activity_log.middleware.ActivityLogMiddl
 - Frontend `/` for board/admin: period presets, stat tiles with deltas, three charts (validated dark palette, hover tooltips, table views), backlog/customer/product/stock tables, recent activity. Old mock widgets removed.
 - The unrouted `reporting` views (referencing models that no longer exist) were removed.
 - Tests: `dashboard/tests.py` (5).
+
+### P4 — Setup checklist, owner + admin approval, user management (13 Dec 2026)
+**Status: IMPLEMENTED; awaiting owner review.** Decision D14.
+- **Setup checklist** — `GET /api/setup-status/` (board+; `company/services.py setup_status`): owner and admin logins exist, company profile required fields, raw materials with minimum stock 0, active customers without credit days, pending company change. Shown at the top of the dashboard until complete.
+- **Company profile approval** — `company.CompanyProfileChange` (PENDING → APPROVED / REJECTED / CANCELLED, at most one pending). `POST /api/company-profile/changes/` (board or admin proposes changed fields + reason), `.../{id}/approve/` and `/reject/` (only the other role, never the proposer; a second admin cannot stand in for the owner), `/cancel/` (proposer). Approval re-validates and applies; an APPROVAL_PENDING alert (board+ only) stays open until decided. Direct `PUT/PATCH /api/company-profile/` is gone. Frontend `/settings/company`: pending diff with approve/reject/withdraw, propose form, history.
+- **Credit days** required when creating a customer (API and form).
+- **User management** — `users/views.py` `UserViewSet` (admin only): list, create (initial password, Django validators), edit full name / role / active, `set-password` (signs the user out everywhere), `unlock` (clears the failed sign-in lock). Users are deactivated, never deleted; an admin cannot change their own role or deactivate themselves; at least one active admin remains. `is_staff`/`is_superuser` follow the role (admin only). New `User.full_name`. Sign-in now records `last_login`. Frontend `/users` (sidebar "Users", admin only).
+- Tests: `company/tests.py` (9), `users/tests.py` (4), `customers/tests.py` (1), last sign-in in `authentication/tests.py`.
 
 ### Deferred / needs owner review before any work
 - Full payment records in ERP (D11 keeps them in Tally; manual paid/unpaid only). P1-B1 payment backend unused.

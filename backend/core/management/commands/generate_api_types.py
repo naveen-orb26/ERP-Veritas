@@ -21,8 +21,14 @@ from rest_framework import serializers as drf
 
 OUTPUT = Path(settings.BASE_DIR).parent / "frontend" / "lib" / "api" / "generated-types.ts"
 
-# SerializerMethodFields that return something other than a scalar.
+# Exact types for fields the generator cannot infer (method fields, model
+# properties, JSON fields, nullable sources). Keyed by (serializer, field).
 METHOD_FIELD_TYPES = {
+    ("CompanyProfileChangeSerializer", "changes"): "Record<string, ApiScalar>",
+    ("CompanyProfileChangeSerializer", "previous"): "Record<string, ApiScalar>",
+    ("CompanyProfileChangeSerializer", "needs_role"): '"board" | "admin" | null',
+    ("CompanyProfileChangeSerializer", "decided_by_email"): "string | null",
+    ("UserSerializer", "is_locked"): "boolean",
     ("ProductionDetailSerializer", "header"): "Record<string, ApiScalar>",
     ("ProductionRequestSerializer", "allocated_quantity"): "number",
     ("ProductionRequestSerializer", "remaining_quantity"): "number",
@@ -76,6 +82,9 @@ METHOD_FIELD_TYPES = {
 
 
 def _ts_for(field, owner):
+    override = METHOD_FIELD_TYPES.get((owner, getattr(field, "field_name", None)))
+    if override:
+        return override
     if isinstance(field, drf.ListSerializer):
         return f"{_ts_for(field.child, owner)}[]"
     if isinstance(field, drf.Serializer):
@@ -137,10 +146,11 @@ def build():
             fields = cls().fields
         except Exception:  # serializers that need context or arguments
             continue
+        readable = {n: f for n, f in fields.items() if not f.write_only}
+        if not readable:
+            continue  # input-only serializer (e.g. a password form): no response shape
         lines.append(f"export interface {name} {{")
-        for field_name, field in fields.items():
-            if field.write_only:
-                continue
+        for field_name, field in readable.items():
             ts = _ts_for(field, name)
             if _nullable(field):
                 ts += " | null"

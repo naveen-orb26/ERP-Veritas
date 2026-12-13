@@ -15,6 +15,7 @@ Every model, generated from the code. Types are Django field types; `null` means
 - **Dispatch and invoicing**: [Dispatch](#dispatch), [DispatchItem](#dispatchitem), [DispatchPacket](#dispatchpacket), [SalesInvoice](#salesinvoice), [SalesInvoiceItem](#salesinvoiceitem), [Payment](#payment)
 - **Purchasing and raw material stock**: [RawMaterial](#rawmaterial), [MaterialSource](#materialsource), [RawMaterialInventory](#rawmaterialinventory), [Warehouse](#warehouse), [StockLedger](#stockledger), [PurchaseOrder](#purchaseorder), [PurchaseOrderLine](#purchaseorderline), [GRN](#grn), [GRNLine](#grnline)
 - **Alerts and audit**: [Alert](#alert), [AlertEvent](#alertevent), [ActivityLog](#activitylog)
+- **Other**: [CompanyProfileChange](#companyprofilechange)
 
 ## Masters and access
 
@@ -33,6 +34,7 @@ Custom User model for ERP where email is used as the login field. Includes user 
 | `last_login` | DateTimeField | yes |  |  |
 | `is_superuser` | BooleanField |  | `False` | Designates that this user has all permissions without explicitly assigning them. |
 | `email` | CharField(254) |  |  | unique |
+| `full_name` | CharField(150) |  |  | Shown in lists and approvals |
 | `role` | CharField(20) |  | `staff` | choices: `admin`, `board`, `manager`, `staff` |
 | `is_staff` | BooleanField |  | `False` |  |
 | `is_active` | BooleanField |  | `True` |  |
@@ -841,7 +843,7 @@ Alert centre and the activity log.
 | Field | Type | Null | Default | Notes |
 |---|---|---|---|---|
 | `id` | BigAutoField |  |  | primary key |
-| `kind` | CharField(30) |  |  | choices: `LOW_STOCK`, `MATERIAL_SHORTAGE`, `PAYMENT_DUE`, `PAYMENT_OVERDUE` |
+| `kind` | CharField(30) |  |  | choices: `LOW_STOCK`, `MATERIAL_SHORTAGE`, `PAYMENT_DUE`, `PAYMENT_OVERDUE`, `APPROVAL_PENDING` |
 | `key` | CharField(120) |  |  | Identifies the condition, e.g. LOW_STOCK:raw_material:5 |
 | `severity` | CharField(10) |  | `WARNING` | choices: `WARNING`, `CRITICAL` |
 | `status` | CharField(10) |  | `OPEN` | choices: `OPEN`, `RESOLVED` |
@@ -887,4 +889,30 @@ What happened to an alert while it was open (opened, worsened, inward, resolved)
 | `description` | TextField |  |  |  |
 | `ip_address` | GenericIPAddressField | yes |  |  |
 | `timestamp` | DateTimeField |  | on create |  |
+
+## Other
+
+Models not assigned to an area.
+
+### CompanyProfileChange
+
+`company.CompanyProfileChange` · table `company_companyprofilechange`
+
+A proposed change to the company profile. The owner (board) and the admin must both agree: one proposes from their own login, a user with the other role approves or rejects it from theirs. Only approved changes reach the profile.
+
+| Field | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| `id` | BigAutoField |  |  | primary key |
+| `status` | CharField(10) |  | `PENDING` | choices: `PENDING`, `APPROVED`, `REJECTED`, `CANCELLED` |
+| `changes` | JSONField |  |  | Field → new value (validated when proposed and again when approved) |
+| `previous` | JSONField |  |  | Field → value at the time of the proposal |
+| `reason` | CharField(255) |  |  |  |
+| `proposed_by` | ForeignKey |  |  | FK → `users.User`; on delete PROTECT |
+| `proposed_by_role` | CharField(20) |  |  |  |
+| `proposed_at` | DateTimeField |  | on create |  |
+| `decided_by` | ForeignKey | yes |  | FK → `users.User`; on delete PROTECT |
+| `decided_at` | DateTimeField | yes |  |  |
+| `decision_note` | CharField(255) |  |  |  |
+
+Constraints: `one_pending_company_change`
 

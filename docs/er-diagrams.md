@@ -101,6 +101,7 @@ erDiagram
         datetime last_login
         bool is_superuser
         string email UK
+        string full_name
         string role
         bool is_staff
         bool is_active

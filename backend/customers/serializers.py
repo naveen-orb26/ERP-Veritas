@@ -61,6 +61,13 @@ class CustomerCreateUpdateSerializer(
         attrs
     ):
 
+        # Credit days are set when the customer is created (0 = advance);
+        # they drive invoice due dates and payment reminders.
+        if self.instance is None and attrs.get("credit_days") is None:
+            raise serializers.ValidationError(
+                {"credit_days": "Enter the credit days (0 for advance payment)."}
+            )
+
         billing_gst_number = attrs.get(
                 "billing_gst_number"
             )

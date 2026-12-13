@@ -12,7 +12,7 @@ from rest_framework.decorators import action
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 
-from core.permissions import RoleAccess, can_see_prices
+from core.permissions import RoleAccess, can_see_prices, has_role
 
 from .models import Alert
 from .serializers import AlertSerializer
@@ -52,6 +52,8 @@ class AlertViewSet(viewsets.ReadOnlyModelViewSet):
         qs = Alert.objects.prefetch_related("events").select_related("resolved_by")
         if not can_see_prices(self.request.user):
             qs = qs.exclude(kind__in=Alert.FINANCIAL_KINDS)
+        if not has_role(self.request.user, "board"):
+            qs = qs.exclude(kind__in=Alert.BOARD_KINDS)
         params = self.request.query_params
         if params.get("status"):
             qs = qs.filter(status=params["status"])
@@ -70,6 +72,8 @@ class AlertViewSet(viewsets.ReadOnlyModelViewSet):
         qs = Alert.objects.filter(status=Alert.STATUS_OPEN)
         if not can_see_prices(request.user):
             qs = qs.exclude(kind__in=Alert.FINANCIAL_KINDS)
+        if not has_role(request.user, "board"):
+            qs = qs.exclude(kind__in=Alert.BOARD_KINDS)
         by_kind = {row["kind"]: row["n"] for row in qs.values("kind").annotate(n=Count("id"))}
         return Response({
             "open": sum(by_kind.values()),

@@ -49,3 +49,13 @@ def clear(email, ip):
 
 def lockout_minutes():
     return max(1, round(_limits()[2] / 60))
+
+
+def is_account_locked(email):
+    per_email, _per_ip, _window = _limits()
+    return bool(email) and cache.get(_keys(email, None)[0], 0) >= per_email
+
+
+def unlock_account(email):
+    """Admin: let the account try again now (address locks expire on their own)."""
+    cache.delete(_keys(email, None)[0])

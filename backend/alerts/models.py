@@ -16,14 +16,18 @@ class Alert(models.Model):
     KIND_MATERIAL_SHORTAGE = "MATERIAL_SHORTAGE"
     KIND_PAYMENT_DUE = "PAYMENT_DUE"
     KIND_PAYMENT_OVERDUE = "PAYMENT_OVERDUE"
+    KIND_APPROVAL_PENDING = "APPROVAL_PENDING"
     KIND_CHOICES = [
         (KIND_LOW_STOCK, "Low stock"),
         (KIND_MATERIAL_SHORTAGE, "Job card material shortage"),
         (KIND_PAYMENT_DUE, "Payment due"),
         (KIND_PAYMENT_OVERDUE, "Payment overdue"),
+        (KIND_APPROVAL_PENDING, "Approval pending"),
     ]
     # Kinds that carry money: manager and above only.
     FINANCIAL_KINDS = {KIND_PAYMENT_DUE, KIND_PAYMENT_OVERDUE}
+    # Owner/admin approvals (company profile changes): board and admin only.
+    BOARD_KINDS = {KIND_APPROVAL_PENDING}
 
     SEVERITY_CHOICES = [("WARNING", "Warning"), ("CRITICAL", "Critical")]
     STATUS_OPEN = "OPEN"

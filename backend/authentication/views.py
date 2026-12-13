@@ -1,4 +1,5 @@
 from django.contrib.auth import authenticate
+from django.contrib.auth.models import update_last_login
 
 from rest_framework import status
 from rest_framework.permissions import (
@@ -96,6 +97,7 @@ class LoginView(APIView):
             )
 
         throttle.clear(email, peer)
+        update_last_login(None, user)  # shown on the users screen
         log_activity(
             user=user,
             action="LOGIN",

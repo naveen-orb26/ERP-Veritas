@@ -98,5 +98,5 @@ flowchart LR
 |---|---|
 | Staff | Data entry across operations: batches and stages, inspection, scrap, packets, packing, dispatch, goods receipt drafts, material issue/return. No prices, no analytics. |
 | Manager | Decisions: orders and prices, customer surplus/shortage decisions, PO and GRN approval, stock allocation and rework start, invoice drafts, Tally references, paid/unpaid, stock adjustments, master data. |
-| Board | Everything a manager does, plus the dashboard and the activity log. |
-| Admin | Everything, plus users and the company profile. |
+| Board | Everything a manager does, plus the dashboard, the activity log and approving (or proposing) company profile changes with an admin. |
+| Admin | Everything, plus users (`/users`). Company profile changes: admin and owner (board) together — one proposes, the other approves. |

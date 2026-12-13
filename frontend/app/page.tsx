@@ -2,9 +2,11 @@ import Link from "next/link"
 
 import { LocalTime } from "@/components/activity/local-time"
 import { InvoicedChart, OrderFlowChart, QualityChart } from "@/components/dashboard/analytics-charts"
+import { SetupChecklist } from "@/components/dashboard/setup-checklist"
 import { AppShell } from "@/components/layout/app-shell"
 import { RoleWorkspace } from "@/components/layout/role-workspace"
 import { getActivityLogs } from "@/lib/api/activity-log-server"
+import { getSetupStatus } from "@/lib/api/company-server"
 import { getDashboardAnalytics, type AnalyticsRange, type PeriodTotals } from "@/lib/api/dashboard"
 import { requireAuth } from "@/lib/auth/require-auth"
 import { canViewAnalytics } from "@/lib/auth/roles"
@@ -134,9 +136,10 @@ export default async function HomePage({
   }
 
   const range = RANGES.find((r) => r.key === rangeParam)?.key ?? "30d"
-  const [data, activity] = await Promise.all([
+  const [data, activity, setup] = await Promise.all([
     getDashboardAnalytics(range),
     getActivityLogs({ page: "1", page_size: "8" }).catch(() => ({ results: [] })),
+    getSetupStatus().catch(() => null),
   ])
   const { period, totals, previous, series, snapshot } = data
   const compare = period.compare_label
@@ -166,6 +169,8 @@ export default async function HomePage({
             ))}
           </nav>
         </div>
+
+        {setup && <SetupChecklist status={setup} currentRole={user.role} />}
 
         {/* Period figures */}
         <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

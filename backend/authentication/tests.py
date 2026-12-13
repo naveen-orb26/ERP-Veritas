@@ -31,6 +31,8 @@ class LoginSecurityTests(TestCase):
         res = self.login("real.user@LOGIN.test", "Own-Pass-4821")
         self.assertEqual(res.status_code, 200)
         self.assertIn("access_token", res.cookies)
+        self.user.refresh_from_db()
+        self.assertIsNotNone(self.user.last_login)
 
     def test_shared_fallback_passwords_are_refused(self):
         for password in ("admin", "admin123", "password"):

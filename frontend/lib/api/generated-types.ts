@@ -65,6 +65,24 @@ export interface CancelReworkRequestSerializer {
   reason: string
 }
 
+export interface CompanyProfileChangeSerializer {
+  id: number
+  status: string
+  status_display: string
+  changes: Record<string, ApiScalar>
+  previous: Record<string, ApiScalar>
+  reason: string
+  proposed_by: number
+  proposed_by_email: string
+  proposed_by_role: string
+  proposed_at: string
+  decided_by: number | null
+  decided_by_email: string | null
+  decided_at: string | null
+  decision_note: string
+  needs_role: "board" | "admin" | null
+}
+
 export interface CompanyProfileSerializer {
   legal_name: string
   trade_name: string
@@ -1159,6 +1177,24 @@ export interface StockReworkOperationSerializer {
   created_by: number | null
   created_at: string
   updated_at: string
+}
+
+export interface UserCreateSerializer {
+  email: string
+  full_name: string
+  role: string
+}
+
+export interface UserSerializer {
+  id: number
+  email: string
+  full_name: string
+  role: string
+  role_display: string
+  is_active: boolean
+  last_login: string | null
+  date_joined: string
+  is_locked: boolean
 }
 
 export interface VendorSerializer {

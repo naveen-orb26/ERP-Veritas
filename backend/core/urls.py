@@ -95,11 +95,14 @@ from sampling.views import (
 from activity_log.views import (
     ActivityLogViewSet,
 )
-from company.views import CompanyProfileView
+from company.views import CompanyProfileChangeViewSet, CompanyProfileView, SetupStatusView
+from users.views import UserViewSet
 from alerts.views import AlertViewSet
 
 
 router = DefaultRouter()
+router.register(r"company-profile/changes", CompanyProfileChangeViewSet, basename="company-profile-change")
+router.register(r"users", UserViewSet, basename="user")
 router.register(
     r"alerts",
     AlertViewSet,
@@ -272,6 +275,7 @@ router.register(
 
 urlpatterns = [
     path("api/company-profile/", CompanyProfileView.as_view(), name="company-profile"),
+    path("api/setup-status/", SetupStatusView.as_view(), name="setup-status"),
 
     path(
         "admin/",
