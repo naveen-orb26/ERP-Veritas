@@ -133,6 +133,21 @@ class SalesInvoice(models.Model):
         default="UNPAID"
     )
 
+    # Customer credit days at the time of posting to Tally; due_date =
+    # tally_invoice_date + credit_days. Kept so later master changes do not
+    # move the due date of invoices already issued.
+    credit_days = models.PositiveIntegerField(null=True, blank=True)
+    # Semi-automatic payment tracking: a manager marks the invoice paid/unpaid.
+    paid_on = models.DateField(null=True, blank=True)
+    payment_marked_at = models.DateTimeField(null=True, blank=True)
+    payment_marked_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="invoices_payment_marked",
+    )
+    payment_remarks = models.CharField(max_length=255, blank=True)
     remarks = models.TextField(blank=True)
 
     created_at = models.DateTimeField(auto_now_add=True)

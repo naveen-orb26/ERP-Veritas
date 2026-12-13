@@ -1,5 +1,7 @@
   "use client"
 
+import CreditDaysField, { creditDaysPayload } from "@/components/customers/credit-days-field"
+
   import { useState } from "react"
   import { useRouter } from "next/navigation"
 
@@ -50,6 +52,7 @@
       contact_emails: [],
 
       credit_terms: "",
+      credit_days: "",
     })
 
     async function handleSubmit() {
@@ -147,9 +150,10 @@
                   "application/json",
               },
 
-              body: JSON.stringify(
-                formData
-              ),
+              body: JSON.stringify({
+                ...formData,
+                credit_days: creditDaysPayload(formData.credit_days),
+              }),
             }
           )
 
@@ -810,6 +814,12 @@
           }
 
         </div>
+
+        <CreditDaysField
+          value={formData.credit_days}
+          onChange={(value) => setFormData({ ...formData, credit_days: value })}
+          error={Array.isArray(errors?.credit_days) ? errors.credit_days[0] : errors?.credit_days}
+        />
 
         {/* NON FIELD ERRORS */}
 

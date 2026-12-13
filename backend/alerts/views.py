@@ -24,6 +24,23 @@ class AlertPagination(PageNumberPagination):
     max_page_size = 200
 
 
+def refresh_time_based_alerts():
+    """
+    Payment due/overdue alerts depend on today's date, so they are re-checked
+    when someone looks at alerts, at most every 10 minutes per server process
+    (no scheduler needed). `manage.py refresh_alerts` does the same in full.
+    """
+    from django.core.cache import cache
+
+    if cache.add("alerts:time-based-refresh", 1, timeout=600):
+        from invoicing.services import refresh_payment_alerts
+        try:
+            refresh_payment_alerts()
+        except Exception:  # never break reading alerts
+            import logging
+            logging.getLogger(__name__).exception("Payment alert refresh failed")
+
+
 class AlertViewSet(viewsets.ReadOnlyModelViewSet):
 
     permission_classes = [RoleAccess]
@@ -43,8 +60,13 @@ class AlertViewSet(viewsets.ReadOnlyModelViewSet):
         # Open and critical first, then most recently changed.
         return qs.order_by("status", "-severity", "-updated_at", "-id")
 
+    def list(self, request, *args, **kwargs):
+        refresh_time_based_alerts()
+        return super().list(request, *args, **kwargs)
+
     @action(detail=False, methods=["get"])
     def summary(self, request):
+        refresh_time_based_alerts()
         qs = Alert.objects.filter(status=Alert.STATUS_OPEN)
         if not can_see_prices(request.user):
             qs = qs.exclude(kind__in=Alert.FINANCIAL_KINDS)

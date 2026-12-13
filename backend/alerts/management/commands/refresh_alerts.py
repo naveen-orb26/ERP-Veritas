@@ -18,5 +18,10 @@ class Command(BaseCommand):
             evaluate_shortages(material)
         from alerts.models import Alert
 
+        from invoicing.services import refresh_payment_alerts
+
+        checked = refresh_payment_alerts()
+        payments = Alert.objects.filter(kind__in=Alert.FINANCIAL_KINDS, status=Alert.STATUS_OPEN).count()
+        self.stdout.write(f"Unpaid Tally invoices checked: {checked}; payment alerts open: {payments}")
         shortages = Alert.objects.filter(kind=Alert.KIND_MATERIAL_SHORTAGE, status=Alert.STATUS_OPEN).count()
         self.stdout.write(self.style.SUCCESS(f"Low-stock alerts open: {opened}; job card shortages open: {shortages}"))

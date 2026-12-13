@@ -199,6 +199,15 @@ CustomerDetailPage({
               }
             </p>
 
+            <p>
+              <strong>Credit Days:</strong>{" "}
+              {customer.credit_days == null
+                ? "Not set (no due dates or reminders)"
+                : customer.credit_days === 0
+                  ? "0 (advance)"
+                  : `${customer.credit_days} days`}
+            </p>
+
           </div>
 
         </div>

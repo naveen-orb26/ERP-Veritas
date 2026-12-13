@@ -1,6 +1,7 @@
 from core.permissions import RoleAccess
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
+from django.utils import timezone
 
 from rest_framework import mixins, status as http_status, viewsets
 from rest_framework.decorators import action
@@ -13,6 +14,7 @@ from core.permissions import ManagerOrAbove
 from .models import Payment, SalesInvoice
 from .serializers import (
     AdjustInvoiceQuantitiesSerializer,
+    MarkInvoicePaymentSerializer,
     MarkPostedToTallySerializer,
     PaymentSerializer,
     SalesInvoiceSerializer,
@@ -20,6 +22,7 @@ from .serializers import (
 from .services import (
     adjust_invoice_draft_quantities,
     delete_invoice_draft,
+    mark_invoice_payment,
     mark_invoice_posted_to_tally,
     validate_payment,
 )
@@ -82,8 +85,59 @@ class SalesInvoiceViewSet(
             if draft_status not in valid:
                 raise ValidationError({"draft_status": f"Must be one of {sorted(valid)}."})
             queryset = queryset.filter(draft_status=draft_status)
+        payment_status = params.get("payment_status")
+        if payment_status:
+            if payment_status not in {"PAID", "UNPAID"}:
+                raise ValidationError({"payment_status": "Must be PAID or UNPAID."})
+            queryset = (
+                queryset.filter(status="PAID") if payment_status == "PAID"
+                else queryset.exclude(status="PAID")
+            )
+        if params.get("overdue") in {"1", "true"}:
+            queryset = queryset.filter(
+                draft_status="POSTED_TO_TALLY", due_date__lt=timezone.localdate()
+            ).exclude(status="PAID")
+        # Register order: drafts still to be keyed into Tally first.
+        return queryset.order_by("draft_status", "-id")
 
-        return queryset
+    @action(detail=False, methods=["get"])
+    def summary(self, request):
+        """Counts and totals for the register, with the same filters as the list."""
+        from django.db.models import Count, Q, Sum
+
+        today = timezone.localdate()
+        posted_unpaid = Q(draft_status="POSTED_TO_TALLY") & ~Q(status="PAID")
+        totals = self.get_queryset().order_by().aggregate(
+            drafts=Count("id", filter=Q(draft_status="DRAFT")),
+            drafts_total=Sum("total_amount", filter=Q(draft_status="DRAFT")),
+            unpaid=Count("id", filter=posted_unpaid),
+            unpaid_total=Sum("total_amount", filter=posted_unpaid),
+            overdue=Count("id", filter=posted_unpaid & Q(due_date__lt=today)),
+            overdue_total=Sum("total_amount", filter=posted_unpaid & Q(due_date__lt=today)),
+            paid=Count("id", filter=Q(status="PAID")),
+            paid_total=Sum("total_amount", filter=Q(status="PAID")),
+            no_due_date=Count("id", filter=posted_unpaid & Q(due_date__isnull=True)),
+        )
+        return Response({key: (str(value) if value is not None else "0") for key, value in totals.items()})
+
+    @action(detail=True, methods=["post"], url_path="mark-payment")
+    def mark_payment(self, request, pk=None):
+        invoice = self.get_object()
+        payload = MarkInvoicePaymentSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        data = payload.validated_data
+        try:
+            invoice = mark_invoice_payment(
+                invoice.id,
+                paid=data["paid"],
+                paid_on=data.get("paid_on"),
+                remarks=data.get("remarks", ""),
+                user=request.user,
+                ip_address=request.META.get("REMOTE_ADDR"),
+            )
+        except DjangoValidationError as exc:
+            return _django_error_response(exc)
+        return Response(SalesInvoiceSerializer(self.get_queryset().get(pk=invoice.pk)).data)
 
     def destroy(self, request, *args, **kwargs):
         invoice = self.get_object()

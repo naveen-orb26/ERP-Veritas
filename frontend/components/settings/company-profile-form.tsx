@@ -12,7 +12,7 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || ""
 const inputClass =
   "w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-lime-400/60 focus:outline-none disabled:opacity-60"
 
-const FIELDS: { key: keyof CompanyProfile; label: string; area?: boolean; hint?: string }[] = [
+const FIELDS: { key: keyof CompanyProfile; label: string; area?: boolean; hint?: string; numeric?: boolean }[] = [
   { key: "legal_name", label: "Legal name" },
   { key: "trade_name", label: "Trade name" },
   { key: "gstin", label: "GSTIN" },
@@ -21,6 +21,12 @@ const FIELDS: { key: keyof CompanyProfile; label: string; area?: boolean; hint?:
   { key: "state_code", label: "GST state code", hint: "First two digits of the GSTIN." },
   { key: "phone", label: "Phone" },
   { key: "email", label: "Email" },
+  {
+    key: "payment_reminder_days",
+    label: "Payment reminder (days before due)",
+    hint: "Invoices due within this many days show a reminder; overdue ones always do.",
+    numeric: true,
+  },
   { key: "billing_address", label: "Billing address", area: true, hint: "Default on new purchase orders." },
   { key: "shipping_address", label: "Delivery address", area: true, hint: "Default on new purchase orders." },
 ]
@@ -75,7 +81,10 @@ export function CompanyProfileForm({ profile, canEdit }: { profile: CompanyProfi
               name={field.key}
               defaultValue={String(profile[field.key] ?? "")}
               disabled={!canEdit}
-              required={field.key === "state"}
+              required={field.key === "state" || field.numeric}
+              type={field.numeric ? "number" : "text"}
+              min={field.numeric ? 0 : undefined}
+              step={field.numeric ? 1 : undefined}
               className={inputClass}
             />
           )}

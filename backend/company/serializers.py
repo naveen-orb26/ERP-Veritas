@@ -16,7 +16,7 @@ class CompanyProfileSerializer(serializers.ModelSerializer):
         fields = [
             "legal_name", "trade_name", "gstin", "pan_number", "state", "state_code",
             "billing_address", "shipping_address", "phone", "email",
-            "updated_at", "updated_by_email",
+            "payment_reminder_days", "updated_at", "updated_by_email",
         ]
         read_only_fields = ["updated_at", "updated_by_email"]
 

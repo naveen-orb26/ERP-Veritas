@@ -93,6 +93,16 @@ class SalesInvoiceSerializer(serializers.ModelSerializer):
         read_only=True
     )
 
+    payment_marked_by_email = serializers.EmailField(source="payment_marked_by.email", read_only=True, default=None)
+    days_overdue = serializers.SerializerMethodField()
+
+    def get_days_overdue(self, obj):
+        """Days past the due date while unpaid (0 when not overdue)."""
+        from django.utils import timezone
+        if obj.status == "PAID" or not obj.due_date or obj.draft_status != "POSTED_TO_TALLY":
+            return 0
+        return max(0, (timezone.localdate() - obj.due_date).days)
+
     class Meta:
         model = SalesInvoice
         fields = [
@@ -123,6 +133,12 @@ class SalesInvoiceSerializer(serializers.ModelSerializer):
             "remarks",
             "items",
             "created_at",
+            "credit_days",
+            "paid_on",
+            "payment_marked_at",
+            "payment_marked_by_email",
+            "payment_remarks",
+            "days_overdue",
         ]
         read_only_fields = fields
 
@@ -142,6 +158,12 @@ class MarkPostedToTallySerializer(serializers.Serializer):
 
     tally_invoice_number = serializers.CharField(max_length=50, allow_blank=False, trim_whitespace=True)
     tally_invoice_date = serializers.DateField()
+
+
+class MarkInvoicePaymentSerializer(serializers.Serializer):
+    paid = serializers.BooleanField()
+    paid_on = serializers.DateField(required=False, allow_null=True)
+    remarks = serializers.CharField(max_length=255, required=False, allow_blank=True, trim_whitespace=True)
 
 
 class PaymentSerializer(serializers.ModelSerializer):

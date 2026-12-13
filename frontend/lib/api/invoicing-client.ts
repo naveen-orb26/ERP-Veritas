@@ -15,7 +15,11 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || ""
 
 export type InvoiceDraftStatus = "DRAFT" | "POSTED_TO_TALLY"
 
-/** Legacy payment status from P1-B1. Payments live in Tally; not shown in UI. */
+/**
+ * Payment status. Payments are accounted in Tally; a manager marks a Tally
+ * invoice paid/unpaid here so the ERP can remind (PARTIAL only comes from
+ * legacy P1-B1 payment records).
+ */
 export type InvoicePaymentStatus = "UNPAID" | "PARTIAL" | "PAID"
 
 export type PaymentMode = "CASH" | "BANK" | "UPI" | "CHEQUE"
@@ -70,6 +74,34 @@ export interface SalesInvoice {
   remarks: string
   items: SalesInvoiceItem[]
   created_at: string
+  /** Customer credit days when entered in Tally; due_date = tally date + this. */
+  credit_days: number | null
+  paid_on: string | null
+  payment_marked_at: string | null
+  payment_marked_by_email: string | null
+  payment_remarks: string
+  /** Days past due while unpaid (0 otherwise), from the backend. */
+  days_overdue: number
+}
+
+/** GET /api/invoices/summary/ — counts and totals (strings) for the same filters. */
+export interface InvoiceRegisterSummary {
+  drafts: string
+  drafts_total: string
+  unpaid: string
+  unpaid_total: string
+  overdue: string
+  overdue_total: string
+  paid: string
+  paid_total: string
+  no_due_date: string
+}
+
+export interface MarkInvoicePaymentPayload {
+  paid: boolean
+  /** YYYY-MM-DD; required when paid */
+  paid_on?: string | null
+  remarks?: string
 }
 
 export interface InvoiceFilters {
@@ -77,6 +109,8 @@ export interface InvoiceFilters {
   sales_order?: number
   customer?: number
   draft_status?: InvoiceDraftStatus
+  payment_status?: "PAID" | "UNPAID"
+  overdue?: boolean
 }
 
 export interface AdjustInvoiceQuantitiesPayload {
@@ -161,6 +195,8 @@ export function buildInvoiceQuery(filters?: InvoiceFilters): string {
   if (filters?.sales_order) query.set("sales_order", String(filters.sales_order))
   if (filters?.customer) query.set("customer", String(filters.customer))
   if (filters?.draft_status) query.set("draft_status", filters.draft_status)
+  if (filters?.payment_status) query.set("payment_status", filters.payment_status)
+  if (filters?.overdue) query.set("overdue", "1")
   const qs = query.toString()
   return qs ? `?${qs}` : ""
 }
@@ -237,4 +273,17 @@ export async function deleteInvoiceDraft(id: number | string): Promise<void> {
     const data = await response.json().catch(() => ({}))
     throw new Error(extractErrorMessage(data) || `Failed to delete invoice draft #${id}.`)
   }
+}
+
+/** Tally invoices only. Marks paid (with date) or back to unpaid; closes/reopens reminders. */
+export async function markInvoicePayment(
+  id: number | string,
+  payload: MarkInvoicePaymentPayload
+): Promise<SalesInvoice> {
+  const response = await authenticatedBrowserFetch(`${API_BASE_URL}/api/invoices/${id}/mark-payment/`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  })
+  return readJsonOrThrow<SalesInvoice>(response, "Failed to record payment status.")
 }

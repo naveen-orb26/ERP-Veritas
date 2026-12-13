@@ -96,6 +96,14 @@ class Customer(models.Model):
         help_text="Default credit terms (e.g., Advance, 30 days)"
     )
 
+    # Number of days after the Tally invoice date that payment is due.
+    # 0 = advance / on invoice. Empty = not agreed: no due date, no reminders.
+    credit_days = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        help_text="Payment due this many days after the invoice date (0 = advance)"
+    )
+
     pan_number = models.CharField(
     max_length=10,
     blank=True,

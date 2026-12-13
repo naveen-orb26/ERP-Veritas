@@ -27,6 +27,10 @@ class CompanyProfile(models.Model):
     phone = models.CharField(max_length=30, blank=True)
     email = models.EmailField(blank=True)
 
+    payment_reminder_days = models.PositiveIntegerField(
+        default=7,
+        help_text="Remind this many days before an invoice falls due",
+    )
     updated_at = models.DateTimeField(auto_now=True)
     updated_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"

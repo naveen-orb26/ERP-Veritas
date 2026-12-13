@@ -51,6 +51,7 @@ class CustomerCreateUpdateSerializer(
             "contact_numbers",
             "contact_emails",
             "credit_terms",
+            "credit_days",
             "pan_number",
             "customer_type",
             "is_active",

@@ -431,7 +431,9 @@ def mark_invoice_posted_to_tally(
         old = f"{invoice.tally_invoice_number} / {invoice.tally_invoice_date}"
         invoice.tally_invoice_number = number
         invoice.tally_invoice_date = tally_invoice_date
-        invoice.save(update_fields=["tally_invoice_number", "tally_invoice_date"])
+        _set_due_date(invoice)
+        invoice.save(update_fields=["tally_invoice_number", "tally_invoice_date", "credit_days", "due_date"])
+        evaluate_payment_alerts(invoice.pk, user=actor)
         log_activity(
             user=actor,
             action="UPDATE",
@@ -450,6 +452,7 @@ def mark_invoice_posted_to_tally(
     invoice.tally_invoice_date = tally_invoice_date
     invoice.posted_to_tally_at = timezone.now()
     invoice.posted_to_tally_by = actor
+    _set_due_date(invoice)
     invoice.save(
         update_fields=[
             "draft_status",
@@ -457,6 +460,8 @@ def mark_invoice_posted_to_tally(
             "tally_invoice_date",
             "posted_to_tally_at",
             "posted_to_tally_by",
+            "credit_days",
+            "due_date",
         ]
     )
     log_activity(
@@ -470,6 +475,7 @@ def mark_invoice_posted_to_tally(
         ),
         ip_address=ip_address,
     )
+    evaluate_payment_alerts(invoice.pk, user=actor)
     return invoice
 
 
@@ -500,3 +506,159 @@ def delete_invoice_draft(invoice_id, *, user=None, ip_address=None):
         ),
         ip_address=ip_address,
     )
+
+
+# ---------------------------------------------------------------------
+# Credit terms, due dates and payment reminders (semi-automatic)
+# ---------------------------------------------------------------------
+
+def _set_due_date(invoice):
+    """due_date = Tally invoice date + customer credit days (snapshot kept)."""
+    from datetime import timedelta
+
+    if invoice.credit_days is None:
+        invoice.credit_days = invoice.customer.credit_days
+    invoice.due_date = (
+        invoice.tally_invoice_date + timedelta(days=invoice.credit_days)
+        if invoice.tally_invoice_date and invoice.credit_days is not None
+        else None
+    )
+
+
+@transaction.atomic
+def mark_invoice_payment(invoice_id, *, paid, paid_on=None, remarks="", user=None, ip_address=None):
+    """
+    A manager marks a Tally invoice paid or unpaid. Payments themselves are
+    accounted in Tally; this only drives reminders and the register.
+    """
+    from datetime import date as date_cls
+    from invoicing.models import SalesInvoice
+
+    invoice = SalesInvoice.objects.select_for_update().select_related("customer").get(pk=invoice_id)
+    if invoice.draft_status != "POSTED_TO_TALLY":
+        raise DjangoValidationError(
+            f"{invoice.invoice_number} is still a draft. Enter it in Tally before marking payment."
+        )
+    if invoice.payments.exists():
+        raise DjangoValidationError(
+            f"{invoice.invoice_number} has payment records; its status follows those records."
+        )
+    remarks = (remarks or "").strip()
+    actor = user if (user and user.is_authenticated) else None
+    old = invoice.status
+
+    if paid:
+        if isinstance(paid_on, str):
+            try:
+                paid_on = date_cls.fromisoformat(paid_on)
+            except ValueError:
+                raise DjangoValidationError("Paid on must be in YYYY-MM-DD format.")
+        if not paid_on:
+            raise DjangoValidationError("Enter the date the payment was received.")
+        if paid_on > timezone.localdate():
+            raise DjangoValidationError("Paid on cannot be in the future.")
+        if invoice.tally_invoice_date and paid_on < invoice.tally_invoice_date:
+            raise DjangoValidationError("Paid on cannot be before the Tally invoice date.")
+        invoice.status, invoice.paid_on = "PAID", paid_on
+    else:
+        invoice.status, invoice.paid_on = "UNPAID", None
+
+    invoice.payment_marked_at = timezone.now()
+    invoice.payment_marked_by = actor
+    invoice.payment_remarks = remarks
+    invoice.save(update_fields=["status", "paid_on", "payment_marked_at", "payment_marked_by", "payment_remarks"])
+    log_activity(
+        user=actor,
+        action="STATUS_CHANGE",
+        module="SalesInvoice",
+        reference_id=invoice.id,
+        description=(
+            f"Invoice {invoice.invoice_number} (Tally {invoice.tally_invoice_number}) marked "
+            + (f"paid on {invoice.paid_on}" if paid else "unpaid")
+            + f" (was {old.lower()})"
+            + (f"; {remarks}" if remarks else "")
+        ),
+        ip_address=ip_address,
+    )
+    evaluate_payment_alerts(invoice.pk, user=actor)
+    return invoice
+
+
+def _payment_keys(invoice_pk):
+    return f"PAYMENT_DUE:invoice:{invoice_pk}", f"PAYMENT_OVERDUE:invoice:{invoice_pk}"
+
+
+def evaluate_payment_alerts(invoice_pk, *, today=None, user=None):
+    """
+    Unpaid Tally invoice within the company's reminder window -> PAYMENT_DUE;
+    past its due date -> PAYMENT_OVERDUE (critical). Paid, deleted or not yet
+    due -> both closed.
+    """
+    from alerts.models import Alert
+    from alerts.services import raise_alert, resolve_alert
+    from company.models import CompanyProfile
+    from invoicing.models import SalesInvoice
+
+    due_key, overdue_key = _payment_keys(invoice_pk)
+    invoice = SalesInvoice.objects.select_related("customer").filter(pk=invoice_pk).first()
+    if invoice is None:
+        resolve_alert(due_key, resolution="Invoice deleted.", user=user)
+        resolve_alert(overdue_key, resolution="Invoice deleted.", user=user)
+        return None
+    if invoice.status == "PAID":
+        text = f"Marked paid on {invoice.paid_on}." if invoice.paid_on else "Paid."
+        resolve_alert(due_key, resolution=text, user=user)
+        resolve_alert(overdue_key, resolution=text, user=user)
+        return None
+    if invoice.draft_status != "POSTED_TO_TALLY" or not invoice.due_date or invoice.total_amount <= 0:
+        resolve_alert(due_key, resolution="No due date.", user=user)
+        resolve_alert(overdue_key, resolution="No due date.", user=user)
+        return None
+
+    today = today or timezone.localdate()
+    profile = CompanyProfile.objects.filter(pk=1).first()
+    lead = profile.payment_reminder_days if profile else 0
+    days_left = (invoice.due_date - today).days
+    label = f"{invoice.customer.name}: Tally invoice {invoice.tally_invoice_number}"
+    common = dict(
+        link=f"/invoices?invoice={invoice.pk}",
+        data={"due_date": str(invoice.due_date), "total": str(invoice.total_amount), "customer": invoice.customer.name},
+        invoice=invoice,
+    )
+    if days_left < 0:
+        resolve_alert(due_key, resolution="Now overdue.", user=user)
+        return raise_alert(
+            kind=Alert.KIND_PAYMENT_OVERDUE, key=overdue_key, severity="CRITICAL",
+            title=f"{label} is overdue by {-days_left} day{'s' if days_left != -1 else ''}",
+            message=f"Total {invoice.total_amount}, due {invoice.due_date}. Mark it paid once the payment is in.",
+            **common,
+        )[0]
+    resolve_alert(overdue_key, resolution=f"Due date is now {invoice.due_date}.", user=user)
+    if days_left <= lead:
+        when = "today" if days_left == 0 else f"in {days_left} day{'s' if days_left != 1 else ''}"
+        return raise_alert(
+            kind=Alert.KIND_PAYMENT_DUE, key=due_key, severity="WARNING",
+            title=f"{label} is due {when}",
+            message=f"Total {invoice.total_amount}, due {invoice.due_date} ({invoice.credit_days} days credit).",
+            **common,
+        )[0]
+    resolve_alert(due_key, resolution=f"Not due until {invoice.due_date}.", user=user)
+    return None
+
+
+def refresh_payment_alerts(*, today=None):
+    """Re-check every unpaid Tally invoice and every open payment alert."""
+    from alerts.models import Alert
+    from invoicing.models import SalesInvoice
+
+    ids = set(
+        SalesInvoice.objects.filter(draft_status="POSTED_TO_TALLY", due_date__isnull=False)
+        .exclude(status="PAID").values_list("pk", flat=True)
+    )
+    ids |= set(
+        Alert.objects.filter(kind__in=Alert.FINANCIAL_KINDS, status=Alert.STATUS_OPEN)
+        .values_list("invoice_id", flat=True)
+    ) - {None}
+    for pk in ids:
+        evaluate_payment_alerts(pk, today=today)
+    return len(ids)

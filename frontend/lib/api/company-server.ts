@@ -17,6 +17,8 @@ export interface CompanyProfile {
   shipping_address: string
   phone: string
   email: string
+  /** Days before an invoice falls due that a payment reminder opens. */
+  payment_reminder_days: number
   updated_at: string | null
   updated_by_email: string | null
 }

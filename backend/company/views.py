@@ -27,6 +27,9 @@ class CompanyProfileView(APIView):
         serializer = CompanyProfileSerializer(profile, data=request.data, partial=partial and profile is not None)
         serializer.is_valid(raise_exception=True)
         serializer.save(updated_by=request.user)
+        # A new reminder window changes which invoices are "due soon".
+        from invoicing.services import refresh_payment_alerts
+        refresh_payment_alerts()
         return Response(serializer.data)
 
     def put(self, request):

@@ -2,6 +2,7 @@ import { authenticatedFetch } from "./server-client"
 import {
   buildInvoiceQuery,
   type InvoiceFilters,
+  type InvoiceRegisterSummary,
   type SalesInvoice,
 } from "./invoicing-client"
 
@@ -28,6 +29,18 @@ export async function getInvoiceServer(id: number | string): Promise<SalesInvoic
     if (!response.ok) {
       return null
     }
+    return response.json()
+  } catch {
+    return null
+  }
+}
+
+export async function getInvoiceSummaryServer(filters?: InvoiceFilters): Promise<InvoiceRegisterSummary | null> {
+  try {
+    const response = await authenticatedFetch(
+      `${API_BASE_URL}/api/invoices/summary/${buildInvoiceQuery(filters)}`
+    )
+    if (!response.ok) return null
     return response.json()
   } catch {
     return null

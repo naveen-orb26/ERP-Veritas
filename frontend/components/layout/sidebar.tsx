@@ -31,7 +31,7 @@ import {
 
 import { useUI } from "@/providers/ui-provider"
 import { cn } from "@/lib/utils"
-import { canViewAnalytics } from "@/lib/auth/roles"
+import { canDecide, canViewAnalytics } from "@/lib/auth/roles"
 
 export interface NavItem {
   title: string
@@ -178,6 +178,11 @@ export const navigationGroups: NavGroup[] = [
         href: "/dispatch",
         icon: Truck,
       },
+      {
+        title: "Invoices",
+        href: "/invoices",
+        icon: ScrollText,
+      },
     ],
   },
 ]
@@ -189,15 +194,19 @@ export const navigationGroups: NavGroup[] = [
  */
 const ANALYTICS_ONLY = new Set(["/activity"])
 
+// Invoice drafts and payment status carry prices: manager and above.
+const MANAGER_ONLY = new Set(["/invoices"])
+
 export function getNavigationGroups(role?: string): NavGroup[] {
   if (canViewAnalytics(role)) {
     return navigationGroups
   }
+  const hidden = canDecide(role) ? ANALYTICS_ONLY : new Set([...ANALYTICS_ONLY, ...MANAGER_ONLY])
   // Analytics and audit pages (D5) are board/admin only.
   return navigationGroups.map((group) => ({
     ...group,
     items: group.items
-      .filter((item) => !ANALYTICS_ONLY.has(item.href))
+      .filter((item) => !hidden.has(item.href))
       .map((item) =>
         item.href === "/" ? { ...item, title: "Home" } : item
       ),

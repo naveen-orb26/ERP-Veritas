@@ -1,5 +1,7 @@
 "use client"
 
+import CreditDaysField, { creditDaysPayload } from "@/components/customers/credit-days-field"
+
 import { useState }
 from "react"
 
@@ -70,6 +72,9 @@ EditCustomerForm({
         credit_terms:
           customer.credit_terms || "",
 
+        credit_days:
+          customer.credit_days == null ? "" : String(customer.credit_days),
+
         is_active:
           customer.is_active,
       })
@@ -98,9 +103,10 @@ EditCustomerForm({
                   "application/json",
               },
 
-              body: JSON.stringify(
-                formData
-              ),
+              body: JSON.stringify({
+                ...formData,
+                credit_days: creditDaysPayload(formData.credit_days),
+              }),
             }
           )
 
@@ -625,6 +631,12 @@ EditCustomerForm({
         }
 
       </div>
+        <CreditDaysField
+          value={formData.credit_days}
+          onChange={(value) => setFormData({ ...formData, credit_days: value })}
+          error={Array.isArray(errors?.credit_days) ? errors.credit_days[0] : errors?.credit_days}
+        />
+
       {/* ACTIVE */}
 
       <div
