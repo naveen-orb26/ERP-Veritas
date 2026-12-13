@@ -17,6 +17,9 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from activity_log.middleware import client_ip
 from activity_log.utils import log_activity
 
+from . import throttle
+from django.conf import settings
+
 
 
 # =====================================================
@@ -31,6 +34,29 @@ class LoginView(APIView):
 
         email = str(request.data.get("email") or "").strip()
         password = str(request.data.get("password") or "")
+        ip = client_ip(request)
+        # Limits key on the connection address: X-Forwarded-For is client-set
+        # and would let an attacker rotate addresses.
+        peer = request.META.get("REMOTE_ADDR") or "-"
+
+        if throttle.is_locked(email, peer):
+            log_activity(
+                user=None,
+                action="LOGIN",
+                module="Auth",
+                reference_id="-",
+                description=f"Sign-in refused for '{email[:100]}': too many failed attempts.",
+                ip_address=ip,
+            )
+            return Response(
+                {
+                    "detail": (
+                        "Too many failed sign-in attempts. "
+                        f"Try again in {throttle.lockout_minutes()} minutes."
+                    )
+                },
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
 
         from users.models import User
 
@@ -50,6 +76,7 @@ class LoginView(APIView):
             )
 
         if not user:
+            throttle.record_failure(email, peer)
             log_activity(
                 user=None,
                 action="LOGIN",
@@ -68,6 +95,7 @@ class LoginView(APIView):
                 status=status.HTTP_401_UNAUTHORIZED,
             )
 
+        throttle.clear(email, peer)
         log_activity(
             user=user,
             action="LOGIN",
@@ -101,7 +129,7 @@ class LoginView(APIView):
             key="access_token",
             value=access_token,
             httponly=True,
-            secure=False,  # TRUE in production HTTPS
+            secure=settings.AUTH_COOKIE_SECURE,
             samesite="Lax",
         )
 
@@ -113,7 +141,7 @@ class LoginView(APIView):
             key="refresh_token",
             value=refresh_token,
             httponly=True,
-            secure=False,  # TRUE in production HTTPS
+            secure=settings.AUTH_COOKIE_SECURE,
             samesite="Lax",
         )
 
@@ -166,7 +194,7 @@ class RefreshView(APIView):
                 key="access_token",
                 value=access_token,
                 httponly=True,
-                secure=False,
+                secure=settings.AUTH_COOKIE_SECURE,
                 samesite="Lax",
             )
 

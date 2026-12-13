@@ -1,3 +1,4 @@
+import os
 """
 Django settings for core project.
 
@@ -25,6 +26,15 @@ SECRET_KEY = 'django-insecure-)t^ihr5)59=l-a4s*bpp)&-1a*3$8)ha8h2($sa$vyvj@3r4_$
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
+
+# Auth cookies are marked Secure (HTTPS only) whenever DEBUG is off; set
+# AUTH_COOKIE_SECURE=true/false in the environment to override.
+AUTH_COOKIE_SECURE = os.environ.get("AUTH_COOKIE_SECURE", str(not DEBUG)).strip().lower() in ("1", "true", "yes")
+
+# Failed sign-in limiting (authentication/throttle.py).
+LOGIN_MAX_FAILURES_PER_EMAIL = int(os.environ.get("LOGIN_MAX_FAILURES_PER_EMAIL", 5))
+LOGIN_MAX_FAILURES_PER_IP = int(os.environ.get("LOGIN_MAX_FAILURES_PER_IP", 20))
+LOGIN_LOCKOUT_SECONDS = int(os.environ.get("LOGIN_LOCKOUT_SECONDS", 900))
 
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", "testserver", "*"]
 
