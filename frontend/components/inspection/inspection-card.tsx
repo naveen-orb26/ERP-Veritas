@@ -4,7 +4,7 @@ import type { BatchDetail } from "@/lib/api/production-types"
 import Link from "next/link"
 
 type Props = {
-  batch: any
+  batch: BatchDetail
 }
 
 export default function InspectionCard({
@@ -36,7 +36,7 @@ export default function InspectionCard({
         Inspection
       </h2>
 
-      {!inspection.exists ? (
+      {!inspection.exists || !inspection.detail ? (
 
         <>
 

@@ -1,5 +1,5 @@
 "use client"
-import type { ProductionListSerializer, SalesOrderLineSerializer } from "@/lib/api/generated-types"
+import type { ProductionListSerializer, SalesOrderOverviewLineSerializer } from "@/lib/api/generated-types"
 
 import { errorMessage } from "@/lib/error-message"
 
@@ -14,7 +14,7 @@ import {
 } from "@/lib/api/sales"
 
 interface ShortageDecisionCardProps {
-  line: any
+  line: SalesOrderOverviewLineSerializer
   onResolved?: () => void
 }
 
@@ -30,8 +30,8 @@ export default function ShortageDecisionCard({
   )
 
   // Recovery Job Cards history
-  const [recoveryJobCards, setRecoveryJobCards] = useState<any[]>([])
-  const [loadingJobCards, setLoadingJobCards] = useState(false)
+  const [recoveryJobCards, setRecoveryJobCards] = useState<ProductionListSerializer[]>([])
+  const [, setLoadingJobCards] = useState(false)
 
   // Action dialog states
   const [activeModal, setActiveModal] = useState<
@@ -47,7 +47,7 @@ export default function ShortageDecisionCard({
   const [parentJobCardId, setParentJobCardId] = useState<number | undefined>(
     undefined
   )
-  const [lineJobCards, setLineJobCards] = useState<any[]>([])
+  const [lineJobCards, setLineJobCards] = useState<ProductionListSerializer[]>([])
   const [recoveryRemarks, setRecoveryRemarks] = useState("")
 
   const [closeReason, setCloseReason] = useState("")
@@ -87,7 +87,7 @@ export default function ShortageDecisionCard({
     try {
       const cards = await getJobCardsForSalesLine(line.id)
       setLineJobCards(cards)
-      const recoveries = cards.filter((c: any) => c.is_shortage_recovery)
+      const recoveries = cards.filter((c) => c.is_shortage_recovery)
       setRecoveryJobCards(recoveries)
       if (cards.length > 0 && !parentJobCardId) {
         setParentJobCardId(cards[0].id)

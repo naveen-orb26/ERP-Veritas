@@ -57,7 +57,7 @@ createRawMaterial(
 export async function
 updateRawMaterial(
 
-  id: string,
+  id: string | number,
 
   data: unknown
 ) {

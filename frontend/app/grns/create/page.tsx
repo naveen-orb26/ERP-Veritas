@@ -154,7 +154,7 @@ type Props = {
           showPrices={showPrices}
 
           purchaseOrder={
-            purchaseOrder
+            purchaseOrder ?? undefined
           }
 
           vendors={

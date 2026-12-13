@@ -10,7 +10,6 @@ import {
   CheckCircle2,
   Factory,
   Loader2,
-  FileText,
   Info,
   AlertTriangle,
   Boxes,
@@ -45,7 +44,7 @@ export default function ReservedStockPackingModal({
   )
   const [loadingDetail, setLoadingDetail] = useState(false)
   const [orderLines, setOrderLines] = useState<SalesOrderLineSummary[]>([])
-  const [loadingLines, setLoadingLines] = useState(false)
+  const [, setLoadingLines] = useState(false)
 
   // Packing mode & form inputs
   const [isPartial, setIsPartial] = useState(false)

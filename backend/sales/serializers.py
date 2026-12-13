@@ -936,6 +936,14 @@ class SalesOrderOverviewLineSerializer(
     serializers.ModelSerializer
 ):
 
+    # Customer-decision state read by the surplus/shortage cards on the
+    # order page (they previously received none of it).
+    surplus_pending_decision = serializers.BooleanField(read_only=True)
+    has_pending_production = serializers.BooleanField(read_only=True)
+    commercial_surplus_quantity = serializers.IntegerField(read_only=True)
+    unresolved_surplus_quantity = serializers.IntegerField(read_only=True)
+    cumulative_accepted_quantity = serializers.IntegerField(read_only=True)
+
     product_name = serializers.CharField(
         source="product.product_name",
         read_only=True
@@ -985,6 +993,23 @@ class SalesOrderOverviewLineSerializer(
         model = SalesOrderLine
 
         fields = [
+            "unit_price",
+            "fulfilment_status",
+            "agreed_fulfilment_quantity",
+            "customer_approval_ref",
+            "surplus_pending_decision",
+            "has_pending_production",
+            "commercial_surplus_quantity",
+            "unresolved_surplus_quantity",
+            "cumulative_accepted_quantity",
+            "is_shortage_waived",
+            "waived_quantity",
+            "shortage_waiver_customer_ref",
+            "shortage_waiver_notes",
+            "is_production_closed",
+            "production_closed_reason",
+            "closed_batches_summary",
+
 
             "id",
 

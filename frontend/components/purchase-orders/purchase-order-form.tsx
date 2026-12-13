@@ -1,4 +1,5 @@
 "use client"
+import type { MaterialSourceSerializer, PurchaseOrderDetailSerializer, VendorSerializer, WarehouseSerializer } from "@/lib/api/generated-types"
 
 import { errorMessage } from "@/lib/error-message"
 
@@ -38,15 +39,44 @@ function formatDate(
     .split("T")[0]
 }
 
+/** A PO line as edited in the form (saved line or a new blank one). */
+type PoFormLine = {
+  id?: number
+  material_source: number | string
+  warehouse: number | string
+  ordered_quantity: number | string
+  unit: string
+  unit_cost: number | string
+  cgst_percent: number | string
+  sgst_percent: number | string
+  igst_percent: number | string
+  remarks: string
+}
+
+type PoFormData = {
+  vendor: number | string
+  po_date: string
+  vendor_pr_number: string
+  billing_address: string
+  shipping_address: string
+  company_gstin: string
+  vendor_gstin: string
+  lead_days: number | string
+  expected_delivery_date: string
+  status: string
+  remarks: string
+  lines: PoFormLine[]
+}
+
 type PurchaseOrderFormProps = {
 
-  purchaseOrder?: any
+  purchaseOrder?: PurchaseOrderDetailSerializer
 
-  vendors: any[]
+  vendors: VendorSerializer[]
 
-  materialSources: any[]
+  materialSources: MaterialSourceSerializer[]
 
-  warehouses: any[]
+  warehouses: WarehouseSerializer[]
 
   // Defaults for a new PO come from the company master.
   company?: {
@@ -82,7 +112,7 @@ PurchaseOrderForm({
 
 
   const [formData, setFormData] =
-    useState({
+    useState<PoFormData>({
 
       vendor:
         purchaseOrder?.vendor || "",
@@ -149,7 +179,7 @@ PurchaseOrderForm({
 
     field: string,
 
-    value: any
+    value: string | number
   ) {
 
     setFormData({
@@ -167,7 +197,7 @@ PurchaseOrderForm({
 
     field: string,
 
-    value: any
+    value: string | number
   ) {
 
     const updatedLines = [
@@ -193,7 +223,7 @@ PurchaseOrderForm({
 
       const selectedMaterial =
         materialSources.find(
-          (item: any) =>
+          (item) =>
             item.id ===
             Number(value)
         )
@@ -257,7 +287,7 @@ PurchaseOrderForm({
     const updatedLines =
       formData.lines.filter(
 
-        (_: any, i: number) =>
+        (_, i: number) =>
           i !== index
       )
 
@@ -956,7 +986,7 @@ PurchaseOrderForm({
 
 
 {formData.lines.map(
-  (line: any, index: number) => (
+  (line: PoFormLine, index: number) => (
 
     <div
       key={index}
@@ -1082,7 +1112,7 @@ PurchaseOrderForm({
             </option>
 
             {materialSources.map(
-              (material: any) => (
+              (material) => (
 
                 <option
 
@@ -1094,7 +1124,7 @@ PurchaseOrderForm({
                   {" - "}
                   {
                     material
-                      .raw_material_name
+                      .material_name
                   }
 
                 </option>
@@ -1149,7 +1179,7 @@ PurchaseOrderForm({
           >
 
             {warehouses.map(
-              (warehouse: any) => (
+              (warehouse) => (
 
                 <option
 
@@ -1606,7 +1636,7 @@ PurchaseOrderForm({
 
         (
           total: number,
-          line: any
+          line: PoFormLine
         ) =>
 
           total +
@@ -1632,7 +1662,7 @@ PurchaseOrderForm({
 
         (
           total: number,
-          line: any
+          line: PoFormLine
         ) => {
 
           const base =

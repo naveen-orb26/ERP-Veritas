@@ -2,7 +2,6 @@
 
 import { useState } from "react"
 
-import { useRouter } from "next/navigation"
 
 import {
   ChevronDown,
@@ -30,7 +29,6 @@ export function Topbar({
   user,
 }: TopbarProps) {
 
-  const router = useRouter()
 
   const [open, setOpen] =
     useState(false)

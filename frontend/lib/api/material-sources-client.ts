@@ -123,7 +123,7 @@ createMaterialSource(
 export async function
 updateMaterialSource(
 
-  id: string,
+  id: string | number,
 
   data: unknown
 ) {

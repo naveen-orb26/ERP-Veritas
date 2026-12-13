@@ -1,4 +1,18 @@
 "use client"
+import type {
+  DevelopmentSampleDetailSerializer,
+  RawMaterialListSerializer,
+  RecipeDetailSerializer,
+} from "@/lib/api/generated-types"
+
+/** A recipe row as edited (saved item or a new blank row). */
+type RecipeFormItem = {
+  id?: number
+  raw_material: number | string
+  quantity: number | string
+  unit: string
+  remarks: string
+}
 
 import { useState }
 from "react"
@@ -25,11 +39,11 @@ RecipeEditor({
   rawMaterials,
 }: {
 
-  sample: any
+  sample: DevelopmentSampleDetailSerializer
 
-  recipe: any
+  recipe: RecipeDetailSerializer | null
 
-  rawMaterials: any[]
+  rawMaterials: RawMaterialListSerializer[]
 }) 
 {
 
@@ -48,7 +62,7 @@ RecipeEditor({
     )
 
   const [items, setItems] =
-    useState(
+    useState<RecipeFormItem[]>(
 
       recipe?.items?.length
         ? recipe.items
@@ -382,7 +396,7 @@ RecipeEditor({
           {items.map(
 
             (
-              item: any,
+              item: RecipeFormItem,
 
               index: number
             ) => (
@@ -444,7 +458,7 @@ RecipeEditor({
                 </option>
 
                 {rawMaterials.map(
-                  (material: any) => (
+                  (material) => (
 
                     <option
 

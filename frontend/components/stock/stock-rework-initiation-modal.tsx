@@ -12,8 +12,7 @@ import {
   Loader2,
   Info,
   AlertTriangle,
-  Boxes,
-} from "lucide-react"
+  } from "lucide-react"
 
 import {
   FinishedStockPacket,
@@ -126,10 +125,6 @@ export default function StockReworkInitiationModal({
     })
   }, [orderLines, targetProductId])
 
-  const selectedLine = useMemo(() => {
-    if (!selectedLineId) return null
-    return compatibleLines.find((l) => l.id === Number(selectedLineId)) || null
-  }, [compatibleLines, selectedLineId])
 
   // Quantities
   const availableQty = stockPacket.quantity || packetDetail?.units_in_packet || 0

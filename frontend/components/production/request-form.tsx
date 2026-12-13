@@ -218,7 +218,7 @@ export default function RequestForm({
 
   const salesOrders = useMemo(() => {
 
-    const map = new Map()
+    const map = new Map<number, { id: number; order_number: string; customer_name: string }>()
 
     salesLines.forEach((line) => {
 
@@ -552,7 +552,7 @@ export default function RequestForm({
             {
 
               salesOrders.map(
-                (order: any) => (
+                (order) => (
 
                   <option
                     key={order.id}

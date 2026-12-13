@@ -1,8 +1,9 @@
+import type { InspectionWorkflow } from "@/lib/api/inspection-types"
 import Link from "next/link"
 
 type Props = {
 
-  workflow: any
+  workflow: InspectionWorkflow
 
 }
 

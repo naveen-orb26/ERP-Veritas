@@ -1,5 +1,8 @@
 "use client"
 
+import type { ReactNode } from "react"
+import type { DispatchPreviewSerializer, SalesOrderListSerializer } from "@/lib/api/generated-types"
+
 import {
   useEffect,
   useMemo,
@@ -18,7 +21,7 @@ const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL
 
 interface Props {
-  salesOrders: any[]
+  salesOrders: SalesOrderListSerializer[]
   initialSalesOrderId: number | null
 }
 
@@ -31,7 +34,7 @@ export default function DispatchForm({
   const [selectedOrder, setSelectedOrder] = useState<number | null>(
     initialSalesOrderId
   )
-  const [preview, setPreview] = useState<any>(null)
+  const [preview, setPreview] = useState<DispatchPreviewSerializer | null>(null)
   const [loading, setLoading] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState("")
@@ -72,11 +75,11 @@ export default function DispatchForm({
             )
           }
   
-          const data = await response.json()
+          const data: DispatchPreviewSerializer = await response.json()
           setPreview(data)
   
           const values: Record<number, number> = {}
-          data.lines.forEach((line: any) => {
+          data.lines.forEach((line) => {
             values[line.id] = 0
           })
           setQuantities(values)
@@ -99,7 +102,7 @@ export default function DispatchForm({
   function handleFillAllAvailable() {
     if (!preview?.lines) return
     const updated = { ...quantities }
-    preview.lines.forEach((line: any) => {
+    preview.lines.forEach((line) => {
       const maxDispatchable = Math.max(
         0,
         Math.min(
@@ -115,7 +118,7 @@ export default function DispatchForm({
   function handleResetQuantities() {
     if (!preview?.lines) return
     const updated = { ...quantities }
-    preview.lines.forEach((line: any) => {
+    preview.lines.forEach((line) => {
       updated[line.id] = 0
     })
     setQuantities(updated)
@@ -130,8 +133,8 @@ export default function DispatchForm({
 
     try {
       const itemsToDispatch = preview.lines
-        .filter((line: any) => (quantities[line.id] || 0) > 0)
-        .map((line: any) => ({
+        .filter((line) => (quantities[line.id] || 0) > 0)
+        .map((line) => ({
           sales_order_line: line.id,
           dispatched_quantity: quantities[line.id],
         }))
@@ -234,7 +237,7 @@ export default function DispatchForm({
             className="w-full rounded-lg border border-zinc-700 bg-zinc-950 p-3 text-sm text-white focus:border-blue-500 focus:outline-none"
           >
             <option value="">-- Choose an order with packed stock --</option>
-            {salesOrders.map((order: any) => (
+            {salesOrders.map((order) => (
               <option key={order.id} value={order.id}>
                 {order.order_number} — {order.customer_name} ({order.status})
               </option>
@@ -355,7 +358,7 @@ export default function DispatchForm({
               </div>
 
               <div className="space-y-4">
-                {preview.lines.map((line: any) => {
+                {preview.lines.map((line) => {
                   const availablePacked = Number(
                     line.available_packed_quantity ?? line.packed_quantity ?? 0
                   )
@@ -487,7 +490,7 @@ function InfoCard({
   value,
 }: {
   label: string
-  value: any
+  value: ReactNode
 }) {
   return (
     <div className="rounded-lg border border-zinc-800 bg-zinc-950 p-4">

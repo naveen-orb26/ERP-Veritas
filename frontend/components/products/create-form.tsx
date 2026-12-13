@@ -737,7 +737,7 @@ CreateProductForm() {
             {
               imagePreview ? (
 
-                <img
+                <img /* eslint-disable-line @next/next/no-img-element -- uploaded media or a blob: preview; next/image cannot optimise these */
                   src={imagePreview}
 
                   alt="Preview"

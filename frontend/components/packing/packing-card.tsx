@@ -5,7 +5,7 @@ import Link from "next/link"
 import { Package, ArrowRight, CheckCircle2, Clock } from "lucide-react"
 
 type Props = {
-  batch: any
+  batch: BatchDetail
 }
 
 export default function PackingCard({ batch }: Props) {

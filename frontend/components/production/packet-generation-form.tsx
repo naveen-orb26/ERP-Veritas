@@ -1,5 +1,7 @@
 "use client"
-import type { InspectionDetailSerializer } from "@/lib/api/generated-types"
+import { errorMessage } from "@/lib/error-message"
+import type { ReactNode } from "react"
+import type { InspectionCreateSerializer } from "@/lib/api/generated-types"
 
 import {
   useMemo,
@@ -18,7 +20,7 @@ export default function
 PacketGenerationForm({
   inspection,
 }: {
-  inspection: any
+  inspection: InspectionCreateSerializer
 }) {
 
   const router =
@@ -99,12 +101,10 @@ PacketGenerationForm({
         "/packing/packets"
       )
 
-    } catch (
-      error: any
-    ) {
+    } catch (error) {
 
       setError(
-        error.message
+        errorMessage(error) || "Packet generation failed."
       )
 
     } finally {
@@ -368,7 +368,7 @@ PacketGenerationForm({
 function Metric({
   label,
   value,
-}: any) {
+}: { label: string; value: ReactNode }) {
 
   return (
 

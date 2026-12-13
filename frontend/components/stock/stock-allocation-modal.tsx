@@ -8,14 +8,9 @@ import {
   Boxes,
   CheckCircle2,
   AlertCircle,
-  Clock,
   ArrowRight,
-  ShieldAlert,
-  Info,
-  Layers,
   Factory,
-  FileText,
-} from "lucide-react"
+  } from "lucide-react"
 
 import {
   FinishedStockPacket,

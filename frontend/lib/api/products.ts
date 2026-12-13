@@ -1,3 +1,4 @@
+import type { ProductListSerializer } from "./generated-types"
 import { authenticatedFetch } from "@/lib/api/server-client"
 import { cookies }
 from "next/headers"
@@ -7,7 +8,7 @@ const API_BASE_URL =
     .NEXT_PUBLIC_API_BASE_URL
 
 export async function
-getProducts() {
+getProducts(): Promise<ProductListSerializer[]> {
 
   const cookieStore =
   await cookies()

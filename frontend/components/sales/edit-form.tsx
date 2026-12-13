@@ -1,4 +1,5 @@
 "use client"
+import { errorMessage } from "@/lib/error-message"
 import type { ReactNode } from "react"
 
 import {
@@ -76,7 +77,8 @@ interface Product{
 
   sr_number:string
 
-  gst_percentage:number
+  /** Decimal string from the API; always converted with Number(). */
+  gst_percentage:string | number
 
 }
 
@@ -432,11 +434,11 @@ router.push(
 
 router.refresh()
 
-}catch(err:any){
+}catch(err){
 
 setError(
 
-err.message||
+errorMessage(err)||
 
 "Failed to update."
 

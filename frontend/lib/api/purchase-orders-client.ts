@@ -60,7 +60,7 @@ createPurchaseOrder(
 export async function
 updatePurchaseOrder(
 
-  id: string,
+  id: string | number,
 
   data: unknown
 ) {

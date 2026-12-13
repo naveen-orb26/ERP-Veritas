@@ -18,9 +18,33 @@ import {
 } from "@/lib/api/vendors-client"
 
 
+/** One entry of Vendor.contacts (a JSON list). */
+type VendorContact = {
+  name: string
+  designation: string
+  phone: string
+  email: string
+  is_primary: boolean
+}
+
+/** Saved contacts, or null when there are none (the form then starts with one blank row). */
+function parseContacts(value: unknown): VendorContact[] | null {
+  if (!Array.isArray(value)) return null
+  const contacts = value
+    .filter((c): c is Record<string, unknown> => !!c && typeof c === "object")
+    .map((c) => ({
+      name: String(c.name ?? ""),
+      designation: String(c.designation ?? ""),
+      phone: String(c.phone ?? ""),
+      email: String(c.email ?? ""),
+      is_primary: Boolean(c.is_primary),
+    }))
+  return contacts.length ? contacts : null
+}
+
 type VendorFormProps = {
 
-  vendor?: any
+  vendor?: VendorSerializer
 }
 
 
@@ -58,7 +82,7 @@ VendorForm({
             vendor?.payment_terms_days || 0,
 
         contacts:
-            vendor?.contacts || [
+            parseContacts(vendor?.contacts) || [
 
             {
 
@@ -218,7 +242,7 @@ VendorForm({
     const updatedContacts =
       formData.contacts.filter(
 
-        (_: any, i: number) =>
+        (_, i: number) =>
           i !== index
       )
 
@@ -738,7 +762,7 @@ VendorForm({
             {formData.contacts.map(
 
             (
-                contact: any,
+                contact: VendorContact,
 
                 index: number
             ) => (

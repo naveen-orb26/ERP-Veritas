@@ -204,7 +204,7 @@ ProductsTable({
                               "
                             >
 
-                              <img
+                              <img /* eslint-disable-line @next/next/no-img-element -- uploaded media or a blob: preview; next/image cannot optimise these */
 
                                 src={
                                   product.image
@@ -450,7 +450,7 @@ ProductsTable({
                 ×
               </button>
 
-              <img
+              <img /* eslint-disable-line @next/next/no-img-element -- uploaded media or a blob: preview; next/image cannot optimise these */
 
                 src={selectedImage}
 

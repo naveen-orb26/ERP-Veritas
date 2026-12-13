@@ -4,7 +4,6 @@ import { errorMessage } from "@/lib/error-message"
 
 import { useState } from "react"
 
-import { useRouter } from "next/navigation"
 
 import { motion } from "framer-motion"
 
@@ -19,7 +18,6 @@ import { loginUser } from "@/lib/api/auth"
 
 export default function LoginPage() {
 
-  const router = useRouter()
 
   const [email, setEmail] =
     useState("")

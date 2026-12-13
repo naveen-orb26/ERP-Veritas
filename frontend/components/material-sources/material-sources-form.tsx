@@ -20,7 +20,7 @@ import {
 
 type MaterialSourceFormProps = {
 
-  materialSource?: any
+  materialSource?: MaterialSourceSerializer
 
   rawMaterials: RawMaterialListSerializer[]
 

@@ -1,4 +1,5 @@
 "use client"
+import type { InspectionPrefill } from "@/lib/api/inspection-types"
 import type { ReactNode } from "react"
 
 import { errorMessage } from "@/lib/error-message"
@@ -32,7 +33,7 @@ InspectionForm({
   const [
     prefill,
     setPrefill,
-  ] = useState<any>(null)
+  ] = useState<InspectionPrefill | null>(null)
 
   const [
     accepted,
@@ -78,7 +79,7 @@ InspectionForm({
           )
 
         const contentType = response.headers.get("content-type")
-        let data: any
+        let data: InspectionPrefill & { detail?: string; non_field_errors?: string[] }
         if (contentType && contentType.includes("application/json")) {
           data = await response.json()
         } else {

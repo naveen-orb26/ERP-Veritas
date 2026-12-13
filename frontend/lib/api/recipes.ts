@@ -87,7 +87,7 @@ createRecipe(
 export async function
 updateRecipe(
 
-  id: string,
+  id: string | number,
 
   data: unknown
 ) {

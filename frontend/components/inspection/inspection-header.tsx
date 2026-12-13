@@ -1,8 +1,9 @@
+import type { InspectionHeader } from "@/lib/api/inspection-types"
 import type { ReactNode } from "react"
 import StatusBadge from "@/components/common/status-badge"
 
 type Props = {
-  header: any
+  header: InspectionHeader
 }
 
 function Row({

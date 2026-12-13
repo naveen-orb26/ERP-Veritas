@@ -7,7 +7,7 @@ type Props = {
 
     updated_at: string
 
-    created_by: string
+    created_by: string | null
 
   }
 

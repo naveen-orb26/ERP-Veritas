@@ -1,4 +1,5 @@
 "use client"
+import type { GRNDetailSerializer, MaterialSourceSerializer, PurchaseOrderDetailSerializer, VendorSerializer, WarehouseSerializer } from "@/lib/api/generated-types"
 
 import { errorMessage } from "@/lib/error-message"
 
@@ -17,17 +18,42 @@ import {
 } from "@/lib/api/grns-client"
 
 
+/** A receipt line as edited in the form (saved GRN line or pre-filled from the PO). */
+type GrnFormLine = {
+  id?: number
+  warehouse: number | string
+  material_source: number | string
+  received_quantity: number | string
+  received_unit: string
+  unit_cost: number | string | null
+  tax_percent: number | string
+  tax_amount: number | string
+  batch_reference: string
+  remarks: string
+}
+
+type GrnFormData = {
+  vendor: number | string
+  purchase_order: number | string
+  po_number: string
+  invoice_number: string
+  invoice_date: string
+  received_by: string
+  remarks: string
+  lines: GrnFormLine[]
+}
+
 type GRNFormProps = {
 
-  grn?: any
+  grn?: GRNDetailSerializer
 
-  purchaseOrder?: any
+  purchaseOrder?: PurchaseOrderDetailSerializer
 
-  vendors: any[]
+  vendors: VendorSerializer[]
 
-  materialSources: any[]
+  materialSources: MaterialSourceSerializer[]
 
-  warehouses: any[]
+  warehouses: WarehouseSerializer[]
 
   /** Staff record quantities only; cost comes from the PO (P2-A). */
   showPrices?: boolean
@@ -61,7 +87,7 @@ GRNForm({
 
 
   const [formData, setFormData] =
-    useState({
+    useState<GrnFormData>({
 
       vendor:
         grn?.vendor || purchaseOrder?.vendor || "",
@@ -100,16 +126,12 @@ GRNForm({
   ||
 
   purchaseOrder?.lines?.map(
-    (line: any) => ({
+    (line) => ({
 
         warehouse:
-          line.warehouse_id
-          ||
           line.warehouse,
 
         material_source:
-          line.material_source_id
-          ||
           line.material_source,
 
         received_quantity: 0,
@@ -181,7 +203,7 @@ GRNForm({
 
     field: string,
 
-    value: any
+    value: string | number
   ) {
 
     setFormData({
@@ -199,7 +221,7 @@ GRNForm({
 
     field: string,
 
-    value: any
+    value: string | number
   ) {
 
     const updatedLines = [
@@ -263,7 +285,7 @@ GRNForm({
     const updatedLines =
       formData.lines.filter(
 
-        (_: any, i: number) =>
+        (_, i: number) =>
           i !== index
       )
 
@@ -413,7 +435,7 @@ GRNForm({
             </option>
 
             {vendors.map(
-              (vendor: any) => (
+              (vendor) => (
 
                 <option
 
@@ -684,9 +706,9 @@ GRNForm({
           {formData.lines.map(
 
             (
-              line: any,
-              index: number
-            ) => {
+          line: GrnFormLine,
+          index: number
+        ) => {
 
               const lineTotal =
 
@@ -815,7 +837,7 @@ GRNForm({
                       >
 
                         {warehouses.map(
-                          (warehouse: any) => (
+                          (warehouse) => (
 
                             <option
 
@@ -928,7 +950,7 @@ GRNForm({
                         </option>
 
                         {materialSources.map(
-                          (source: any) => (
+                          (source) => (
 
                             <option
 
@@ -1082,7 +1104,7 @@ GRNForm({
                         min="0"
                         step="0.0001"
                         value={
-                          showPrices ? line.unit_cost : ""
+                          showPrices ? line.unit_cost ?? "" : ""
                         }
                         disabled={!showPrices}
                         placeholder={showPrices ? undefined : "From purchase order"}

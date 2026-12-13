@@ -61,7 +61,7 @@ createVendor(
 export async function
 updateVendor(
 
-  id: string,
+  id: string | number,
 
   data: unknown
 ) {

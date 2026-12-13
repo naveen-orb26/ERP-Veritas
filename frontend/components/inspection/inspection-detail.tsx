@@ -1,4 +1,4 @@
-import type { InspectionDetailSerializer } from "@/lib/api/generated-types"
+import type { InspectionDetailData } from "@/lib/api/inspection-types"
 import InspectionHeader from "./inspection-header"
 
 import OrderProductCard from "../production/tracking/batch/order-product-card"
@@ -13,7 +13,7 @@ import FooterCard from "../production/tracking/job-card/footer-card"
 
 type Props = {
 
-  inspection: any
+  inspection: InspectionDetailData
 
 }
 
@@ -58,7 +58,8 @@ export default function InspectionDetail({
         <InspectionResultsCard
           inspection={{
             ...inspection.inspection_summary,
-            id: inspection.id,
+            // The detail response has no top-level id.
+            id: inspection.header.inspection_id,
           }}
         />
 

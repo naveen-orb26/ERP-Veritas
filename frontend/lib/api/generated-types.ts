@@ -364,13 +364,13 @@ export interface InspectionCreateSerializer {
   batch_quantity: number
   job_card_number: string
   batch_number: string
-  customer_name: ApiScalar
-  inspector_name: ApiScalar
-  source_type: ApiScalar
-  reference_number: ApiScalar
-  order_number: ApiScalar
-  packed_quantity: ApiScalar
-  remaining_to_pack: ApiScalar
+  customer_name: string | null
+  inspector_name: string | null
+  source_type: string | null
+  reference_number: string | null
+  order_number: string | null
+  packed_quantity: number
+  remaining_to_pack: number
   status: string
   accepted_quantity: number
   rejected_quantity: number | null
@@ -644,6 +644,8 @@ export interface ProductionListSerializer {
   produced_quantity: number
   remaining_quantity: number
   completion_percentage: number
+  is_shortage_recovery: boolean
+  remarks: string
   allocated_to_batches: number
   remaining_to_batch: number
   production_date: string
@@ -1016,29 +1018,45 @@ export interface SalesOrderListSerializer {
 }
 
 export interface SalesOrderOverviewLineSerializer {
+  unit_price: string
+  fulfilment_status: string
+  agreed_fulfilment_quantity: number | null
+  customer_approval_ref: string
+  surplus_pending_decision: boolean
+  has_pending_production: boolean
+  commercial_surplus_quantity: number
+  unresolved_surplus_quantity: number
+  cumulative_accepted_quantity: number
+  is_shortage_waived: boolean
+  waived_quantity: number | null
+  shortage_waiver_customer_ref: string
+  shortage_waiver_notes: string
+  is_production_closed: boolean
+  production_closed_reason: string
+  closed_batches_summary: string
   id: number
   sr_number: string
   product_name: string
   quantity: number
   fulfilled_quantity: number
   base_unit: string
-  production_requested: ApiScalar
-  produced_quantity: ApiScalar
-  inspected_quantity: ApiScalar
-  packed_quantity: ApiScalar
-  cumulative_packed_quantity: ApiScalar
-  available_packed_quantity: ApiScalar
-  remaining_to_pack: ApiScalar
-  dispatched_quantity: ApiScalar
-  remaining_to_dispatch: ApiScalar
-  production_request_id: ApiScalar
-  has_job_cards: ApiScalar
-  job_card_id: ApiScalar
-  batch_count: ApiScalar
-  inspection_count: ApiScalar
-  packet_count: ApiScalar
-  dispatch_count: ApiScalar
-  workflow_state: ApiScalar
+  production_requested: number
+  produced_quantity: number
+  inspected_quantity: number
+  packed_quantity: number
+  cumulative_packed_quantity: number
+  available_packed_quantity: number
+  remaining_to_pack: number
+  dispatched_quantity: number
+  remaining_to_dispatch: number
+  production_request_id: number | null
+  has_job_cards: boolean
+  job_card_id: number | null
+  batch_count: number
+  inspection_count: number
+  packet_count: number
+  dispatch_count: number
+  workflow_state: string
 }
 
 export interface SalesOrderOverviewSerializer {
@@ -1050,10 +1068,10 @@ export interface SalesOrderOverviewSerializer {
   expected_delivery_date: string | null
   priority_flag: boolean
   remarks: string
-  product_count: ApiScalar
-  ordered_quantity: ApiScalar
-  dispatched_quantity: ApiScalar
-  completion_percentage: ApiScalar
+  product_count: number
+  ordered_quantity: number
+  dispatched_quantity: number
+  completion_percentage: number
   lines: SalesOrderOverviewLineSerializer[]
 }
 

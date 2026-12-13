@@ -1556,6 +1556,10 @@ class ProductionListSerializer(serializers.ModelSerializer):
 
             "completion_percentage",
 
+            "is_shortage_recovery",
+
+            "remarks",
+
             "allocated_to_batches",
 
             "remaining_to_batch",

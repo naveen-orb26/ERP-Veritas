@@ -57,7 +57,7 @@ createDevelopmentSample(
 export async function
 updateDevelopmentSample(
 
-  id: string,
+  id: string | number,
 
   data: unknown
 ) {

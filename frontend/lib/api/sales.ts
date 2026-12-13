@@ -57,7 +57,7 @@ createSalesOrder(
 export async function
 updateSalesOrder(
 
-  id: string,
+  id: string | number,
 
   data: unknown
 ) {

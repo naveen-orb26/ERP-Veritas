@@ -4,7 +4,7 @@ import Link from "next/link"
 import { getPackets } from "@/lib/api/packets-server"
 import { getInspections } from "@/lib/api/inspection-server"
 import StatusBadge from "@/components/common/status-badge"
-import { Package, Boxes, CheckCircle2, ArrowRight } from "lucide-react"
+import { Package, Boxes, ArrowRight } from "lucide-react"
 
 export const dynamic = "force-dynamic"
 

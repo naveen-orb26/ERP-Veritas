@@ -1,5 +1,5 @@
 "use client"
-import type { SalesOrderLineSerializer } from "@/lib/api/generated-types"
+import type { SalesOrderOverviewLineSerializer } from "@/lib/api/generated-types"
 
 import { errorMessage } from "@/lib/error-message"
 
@@ -7,7 +7,7 @@ import { useState } from "react"
 import { resolveOrderSurplus } from "@/lib/api/sales"
 
 interface SurplusDecisionCardProps {
-  line: SalesOrderLineSerializer
+  line: SalesOrderOverviewLineSerializer
   onResolved?: () => void
 }
 

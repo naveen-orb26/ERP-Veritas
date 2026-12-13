@@ -29,7 +29,7 @@ export default function ProductImage({
 
       {src ? (
 
-        <img
+        <img /* eslint-disable-line @next/next/no-img-element -- uploaded media or a blob: preview; next/image cannot optimise these */
           src={src}
           alt={alt}
           className="

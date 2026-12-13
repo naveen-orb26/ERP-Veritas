@@ -24,6 +24,8 @@ export interface ProductFields {
   category?: string | null
   variant?: string | null
   color?: string | null
+  /** Some serializers (inspection detail) spell it this way. */
+  colour?: string | null
   base_unit?: string | null
   units_per_base_unit?: number | null
 }
@@ -53,7 +55,30 @@ export interface BatchDetail extends OrderHeaderFields, ProductFields {
   job_card_status?: string | null
   production_request_id?: number | null
   production_request_status?: string | null
-  inspection?: { detail?: { id: number } | null } | null
+  inspection: {
+    exists: boolean
+    can_create: boolean
+    detail: {
+      id: number
+      status: string
+      status_display: string
+      accepted_quantity: number
+      rejected_quantity: number | null
+      total_inspected: number
+      inspection_date: string
+      packed_quantity: number
+      remaining_to_pack: number
+      remarks: string
+      inspected_by: string | null
+    } | null
+  }
+  packing: {
+    exists: boolean
+    packet_count: number
+    packed_quantity: number
+    remaining_quantity: number
+    can_generate: boolean
+  }
 }
 
 /** One row of the job card's batch_summary. */

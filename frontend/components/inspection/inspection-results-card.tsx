@@ -1,5 +1,5 @@
 "use client"
-import type { InspectionDetailSerializer } from "@/lib/api/generated-types"
+import type { InspectionResult } from "@/lib/api/inspection-types"
 import type { ReactNode } from "react"
 
 import { errorMessage } from "@/lib/error-message"
@@ -26,7 +26,7 @@ function Metric({
 }
 
 type Props = {
-  inspection: any
+  inspection: InspectionResult
 }
 
 export default function InspectionResultsCard({ inspection }: Props) {
@@ -270,7 +270,7 @@ export default function InspectionResultsCard({ inspection }: Props) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-800 bg-zinc-900/60">
-                {inspection.rejection_resolutions.map((res: any) => (
+                {inspection.rejection_resolutions.map((res) => (
                   <tr key={res.id}>
                     <td className="px-3 py-2">
                       {res.action === "SCRAP" ? (

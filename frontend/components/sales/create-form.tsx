@@ -1,4 +1,6 @@
 "use client"
+import type { CustomerListSerializer, ProductListSerializer } from "@/lib/api/generated-types"
+import type { FieldErrors } from "@/lib/form-errors"
 
 import {
 
@@ -19,6 +21,30 @@ import {
 
 
 
+/** A line added in the form before the order is saved. */
+type DraftSalesLine = {
+  product: number
+  sr_number: string
+  product_name: string
+  specification: string
+  color: string
+  quantity: number
+  unit_price: number
+  gst_percentage: number
+  cgst: number
+  sgst: number
+  igst: number
+  total_tax: number
+  remarks: string
+}
+
+type CreateSalesFormProps = {
+  customers: CustomerListSerializer[]
+  products: ProductListSerializer[]
+  /** Company state from the company master: decides CGST+SGST vs IGST. */
+  companyState: string
+}
+
 export default function
 CreateSalesForm({
 
@@ -28,7 +54,7 @@ CreateSalesForm({
 
   companyState,
 
-}: any) {
+}: CreateSalesFormProps) {
   
 
   const router = useRouter()
@@ -93,7 +119,7 @@ CreateSalesForm({
 
     setLines
 
-  ] = useState<any[]>([])
+  ] = useState<DraftSalesLine[]>([])
 
   // =================================================
   // NEW LINE STATE
@@ -136,7 +162,7 @@ CreateSalesForm({
 
     setErrors
 
-  ] = useState<any>({})
+  ] = useState<FieldErrors>({})
 
   // =================================================
   // SR PRODUCT LOOKUP
@@ -146,7 +172,7 @@ CreateSalesForm({
     useMemo(() => {
 
       return products.find(
-        (product: any) =>
+        (product) =>
 
           product.sr_number
             ===
@@ -169,7 +195,7 @@ CreateSalesForm({
   useMemo(() => {
 
     return customers.find(
-      (item: any) =>
+      (item) =>
 
         String(item.id)
           ===
@@ -441,7 +467,7 @@ CreateSalesForm({
     setLines(
 
       lines.filter(
-        (_: any, i: number) =>
+        (_, i: number) =>
           i !== index
       )
     )
@@ -459,7 +485,7 @@ CreateSalesForm({
         (
           total: number,
 
-          line: any
+          line: DraftSalesLine
         ) => {
 
           return (
@@ -489,7 +515,7 @@ CreateSalesForm({
         (
           total: number,
 
-          line: any
+          line: DraftSalesLine
         ) => {
 
           return (
@@ -521,7 +547,7 @@ CreateSalesForm({
 
     e.preventDefault()
 
-    const newErrors: any = {}
+    const newErrors: FieldErrors = {}
 
     if (!customer) {
 
@@ -577,7 +603,7 @@ CreateSalesForm({
         remarks,
 
         lines: lines.map(
-          (line: any) => ({
+          (line) => ({
 
             product:
               line.product,
@@ -694,7 +720,7 @@ CreateSalesForm({
 
             {
               customers.map(
-                (customer: any) => (
+                (customer) => (
 
                   <option
 
@@ -1075,7 +1101,7 @@ CreateSalesForm({
 
               {
                 products.map(
-                  (product: any) => (
+                  (product) => (
 
                     <option
 
@@ -1464,7 +1490,7 @@ CreateSalesForm({
       {
         lines.map(
           (
-            line: any,
+            line: DraftSalesLine,
             index: number
           ) => {
 

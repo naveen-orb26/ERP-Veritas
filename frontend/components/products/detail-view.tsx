@@ -1,10 +1,6 @@
 import type { ProductDetailSerializer } from "@/lib/api/generated-types"
 import Link from "next/link"
 
-const API_BASE_URL =
-  process.env
-    .NEXT_PUBLIC_API_BASE_URL
-
 export default function
 ProductDetailView({
 
@@ -182,7 +178,7 @@ ProductDetailView({
           {
             product.image ? (
 
-              <img
+              <img /* eslint-disable-line @next/next/no-img-element -- uploaded media or a blob: preview; next/image cannot optimise these */
 
                 src={product.image}
 

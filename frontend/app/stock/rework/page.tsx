@@ -12,10 +12,8 @@ import {
   ArrowRight,
   RefreshCw,
   AlertCircle,
-  Package,
   Layers,
   ArrowLeft,
-  XCircle,
   SlidersHorizontal,
 } from "lucide-react"
 

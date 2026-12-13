@@ -13,8 +13,7 @@ import {
   ArrowRight,
   Plus,
   Play,
-  FileText,
-} from "lucide-react"
+  } from "lucide-react"
 
 export const dynamic = "force-dynamic"
 

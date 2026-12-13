@@ -1,5 +1,5 @@
 "use client"
-import type { SalesOrderDetailSerializer, SalesOrderLineSerializer } from "@/lib/api/generated-types"
+import type { SalesOrderOverviewLineSerializer, SalesOrderOverviewSerializer } from "@/lib/api/generated-types"
 import type { ReactNode } from "react"
 
 import Link from "next/link"
@@ -11,7 +11,7 @@ import { canDecide } from "@/lib/auth/roles"
 
 interface Props {
 
-  order:any
+  order: SalesOrderOverviewSerializer
 
   /** Current user's role; decisions and edits are manager+ (P2-A). */
   role: string
@@ -32,12 +32,6 @@ DetailView({
   const isDraft = order.status === "DRAFT"
 
   const isConfirmed = order.status === "CONFIRMED"
-
-  const isOnHold = order.status === "ON_HOLD"
-
-  const isCancelled = order.status === "CANCELLED"
-
-  const isDispatched = order.status === "DISPATCHED"
 
 
   return(
@@ -271,7 +265,7 @@ DetailView({
 
             (
 
-              line:any
+              line: SalesOrderOverviewLineSerializer
 
             )=>(
 

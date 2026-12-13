@@ -1,8 +1,7 @@
 import type { WarehouseSerializer } from "@/lib/api/generated-types"
 import { unstable_rethrow } from "next/navigation"
-import Link from "next/link"
 import { getWarehousesServer } from "@/lib/api/warehouses-server"
-import { Warehouse as WarehouseIcon, Building2, Package, CheckCircle2, XCircle } from "lucide-react"
+import { Warehouse as WarehouseIcon, CheckCircle2, XCircle } from "lucide-react"
 
 export const dynamic = "force-dynamic"
 

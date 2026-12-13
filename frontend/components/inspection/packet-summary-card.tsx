@@ -1,3 +1,4 @@
+import type { InspectionPacketSummary } from "@/lib/api/inspection-types"
 import type { ReactNode } from "react"
 function Row({
   label,
@@ -45,7 +46,7 @@ function Row({
 
 type Props = {
 
-  packet: any
+  packet: InspectionPacketSummary
 
 }
 

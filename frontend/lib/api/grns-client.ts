@@ -183,7 +183,7 @@ createGRN(
 export async function
 updateGRN(
 
-  id: string,
+  id: string | number,
 
   data: unknown
 ) {

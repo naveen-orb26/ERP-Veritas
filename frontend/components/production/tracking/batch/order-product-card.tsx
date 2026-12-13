@@ -152,7 +152,7 @@ export default function OrderProductCard({
 
       <Row
         label="Colour"
-        value={product.color}
+        value={product.color ?? product.colour}
       />
 
       <Row
