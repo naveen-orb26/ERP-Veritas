@@ -161,7 +161,8 @@ class Command(BaseCommand):
         content = build()
         if check:
             current = OUTPUT.read_text(encoding="utf-8") if OUTPUT.exists() else ""
-            if current != content:
+            # Line endings may differ after a Windows checkout; compare content only.
+            if current.replace("\r\n", "\n") != content:
                 raise CommandError(f"{OUTPUT} is out of date: run `python manage.py generate_api_types`.")
             self.stdout.write("API types are up to date.")
             return

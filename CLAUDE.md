@@ -36,10 +36,11 @@ This section was written after a full read of the actual code. Where it conflict
 
 - Baseline (before P1-T1): Django check clean, no pending migrations, 147 backend tests pass, `tsc --noEmit` clean.
 - After P1-T1: **160 backend tests pass** (147 + 13 in `invoicing/tests_tally_drafts.py`), `tsc` clean, ESLint clean on changed files, `npm run build` succeeds. The test run no longer touches the dev DB.
-- After the dispatch-continuity fix (12 Dec 2026): **163 backend tests pass** (+3 in `dispatch/tests.py`), `tsc` clean, `npm run build` succeeds. `components/dispatch/dispatch-form.tsx` has 13 pre-existing ESLint errors (`any`, setState in effect); not touched while Dispatch is frozen.
+- After the dispatch-continuity fix (12 Dec 2026): **163 backend tests pass** (+3 in `dispatch/tests.py`), `tsc` clean, `npm run build` succeeds. `components/dispatch/dispatch-form.tsx` had 13 pre-existing ESLint errors (`any`, setState in effect); fixed 13 Dec 2026 at the owner's request (types and a deferred effect only, no behaviour change).
 - After the sign-in fix (13 Dec 2026): **193 backend tests pass** (+7 in `authentication/tests.py`).
 - After P2-A (12 Dec 2026): 175 tests. After P2-B activity log (13 Dec 2026): **186 backend tests pass** (+11 in `activity_log/tests.py`), `tsc` clean, ESLint clean on new files, `npm run build` succeeds (route `/activity`). Dev DB backup before P2-B: `backend/backups/db_before_activity_log_2026-12-13_*.sqlite3`.
 - **13 Dec 2026 — stock, materials, payments (commits `daf8a4d`…`4d0ca40`): 240 backend tests pass**, `tsc` clean, `npm run build` succeeds (routes `/alerts`, `/invoices`, `/settings/company`). Browser-verified: job card scale +1 KG (+50%) preview and save, FIFO issue 3 KG (stock 164 → 161), return 3 KG, register mark-in-Tally → overdue → mark paid, customer credit days edit. Dev DB backups before these stages: `backend/backups/db_before_materials_2026-12-13_*`. Test records left in the dev DB: invoice `INV-DSP-20261212-002-02` posted as Tally `TEST/OVERDUE-1` (paid 13 Dec) on test order `SO-2026-00027`.
+- **13 Dec 2026 (later) — P2-C dashboard, sign-in limit, frontend clean-up (branch `p2c-analytics-dashboard`, merged to `main`): 250 backend tests pass, `tsc` clean, ESLint 0 problems (was 297), `npm run build` succeeds.** The type pass surfaced and fixed screens reading data the API never sent (see §21 item 19).
 - **Dev DB cleaned (12 Dec 2026).** Backup: `backend/backups/db_before_cleanup_2026-12-12_21-16.sqlite3`. Removed all records created by the old import-time scripts (1,228 sales orders, 36 customers, 65 products, 31 users and their production/inspection/packet/dispatch/invoice chains). Kept: sales orders `SO-2026-00001`–`00026` (customers Oneplus, Arvind; products 1–6) and their chains, all purchase/raw-material/recipe/GRN/inventory data, users `admin@example.com` and `auditor@vrt.com`. FK and integrity checks clean.
 - **Local test users:** `python manage.py seed_dev_users` creates `admin|board|manager|staff@veritas.test`; passwords are generated into `backend/dev_test_users.local.json` (git-ignored). Refuses to run with `DEBUG=False`.
 - **Run locally:** `.claude/launch.json` defines `backend` (runserver :8000) and `frontend` (next dev :3000).
@@ -1031,9 +1032,13 @@ One entry per successful API write via `activity_log.middleware.ActivityLogMiddl
 - Tests: `company/tests.py` (6), `raw_materials/tests.py` (7), `inventory/tests.py` (16), `production/tests_materials.py` (11), `invoicing/tests_payment_reminders.py` (6), `sales/tests.py` (1).
 - Not done: purchase order live status in alerts (planned with the PO review), production planning (D13), dashboard analytics (P2-C).
 
-### P2-C — Analytics and Management Dashboards (owner/admin only)
-**Status: PLANNED; AFTER P2-A AND P2-B**
-Fix dashboard overview (auth, remove mock efficiency, use effective targets). Decide whether to route or remove the unrouted `reporting` views. Sales, quantity, production, quality, stock and dispatch analytics derived only from transactional data.
+### P2-C — Analytics and Management Dashboards (board/admin only)
+**Status: IMPLEMENTED 13 Dec 2026; awaiting review**
+- `dashboard/analytics.py` (definitions documented at the top of the file): `GET /api/dashboard/analytics/?range=30d|90d|12m|fy` (board+). Period figures with previous-period comparison (orders booked before GST, dispatched units, invoiced value before GST, accepted/rejected and rejection rate) and day/week/month series; snapshot (open backlog by effective target valued at order/excess rate, late lines, finished stock, receivables, job cards, alerts); top customers and products; finished stock by product. Financial year start month comes from `CompanyProfile.financial_year_start_month` (default 4).
+- `GET /api/dashboard/overview/` now returns the real snapshot + latest activity (mock efficiency removed).
+- Frontend `/` for board/admin: period presets, stat tiles with deltas, three charts (validated dark palette, hover tooltips, table views), backlog/customer/product/stock tables, recent activity. Old mock widgets removed.
+- The unrouted `reporting` views (referencing models that no longer exist) were removed.
+- Tests: `dashboard/tests.py` (5).
 
 ### Deferred / needs owner review before any work
 - Full payment records in ERP (D11 keeps them in Tally; manual paid/unpaid only). P1-B1 payment backend unused.
@@ -1231,10 +1236,11 @@ The following must not be forgotten:
 12. Two `allocate_stock_packet_to_order_service` functions: the live one is `finished_stock/services.py` (API and all tests). `packing/services.py` holds only an unused delegating wrapper; left in place (Phase 3E frozen).
 13. PostgreSQL concurrency testing remains deferred.
 14. ~~GRN `APPROVED` status not in choices~~ — fixed 13 Dec 2026 (DRAFT/APPROVED/CANCELLED, COMPLETED migrated to APPROVED; approval atomic, via services).
-15. ~~Sign-in backdoor~~ **Fixed 13 Dec 2026:** `LoginView` now accepts only the account's own password (email matched case-insensitively; inactive accounts refused), returns one generic "Invalid email or password." for every failure, no longer writes `login_debug.log`; `CookieJWTAuthentication` no longer prints tokens. Removed: shared passwords `admin`/`admin123`/`password` and the `admin` → `admin@…` prefix shortcut. Tests: `authentication/tests.py` (7). Accounts that only worked through the shared passwords need `python manage.py changepassword <email>`. Still open: no sign-in rate limiting; cookies are `secure=False` (set True behind HTTPS).
+15. ~~Sign-in rate limiting / insecure cookies~~ — 13 Dec 2026: `authentication/throttle.py` locks an account after `LOGIN_MAX_FAILURES_PER_EMAIL` (5) failures and an address after `LOGIN_MAX_FAILURES_PER_IP` (20) for `LOGIN_LOCKOUT_SECONDS` (900), keyed on the connection address (not X-Forwarded-For); HTTP 429. Counters use Django's cache: with several worker processes configure a shared cache (Redis). Auth cookies are `secure` whenever `DEBUG` is off (`AUTH_COOKIE_SECURE` env overrides). Earlier: ~~Sign-in backdoor~~ **Fixed 13 Dec 2026:** `LoginView` now accepts only the account's own password (email matched case-insensitively; inactive accounts refused), returns one generic "Invalid email or password." for every failure, no longer writes `login_debug.log`; `CookieJWTAuthentication` no longer prints tokens. Removed: shared passwords `admin`/`admin123`/`password` and the `admin` → `admin@…` prefix shortcut. Tests: `authentication/tests.py` (7). Accounts that only worked through the shared passwords need `python manage.py changepassword <email>`. Still open: no sign-in rate limiting; cookies are `secure=False` (set True behind HTTPS).
 16. `SalesOrder` `resume` returns an order to `DRAFT` — intended (owner, 13 Dec 2026): re-approval is explicit.
 17. The frontend "Produced" figures were relabelled (13 Dec 2026): job card → "Inspected" (accepted + rejected); sales line → "Planned on job cards" (sum of job card planned quantities). API field names unchanged.
-18. Dashboard overview still returns a fixed efficiency (98.2) — P2-C.
+18. ~~Dashboard overview fixed efficiency (98.2)~~ — removed in P2-C.
+19. **Frontend typing (13 Dec 2026).** `python manage.py generate_api_types` writes `frontend/lib/api/generated-types.ts` from the DRF serializers (method fields: `METHOD_FIELD_TYPES` in the command); run it after any serializer change, `--check` in CI. Hand-written types for nested sections: `lib/api/production-types.ts`, `lib/api/inspection-types.ts`. Server fetchers go through `authenticatedFetch` (expired session → sign-in, not a 500); pages that catch errors call `unstable_rethrow`. Fixed along the way: inspection page never offered rejection resolution (no top-level id), sales order surplus/shortage cards lacked their fields (now in `SalesOrderOverviewLineSerializer`), shortage recovery job cards never listed, job card list batch allocation, warehouse remarks, vendor contact, PO material name, production request form hook order, sales list "due" colour for orders without a date.
 
 ---
 
@@ -1300,7 +1306,7 @@ A stage is not frozen until its implementation report has been reviewed and appr
 | 16 | P1-T2 Invoice draft register | Implemented (13 Dec 2026, in P3); awaiting review |
 | 17 | P2-A Role hierarchy / access control | Implemented (12 Dec 2026); awaiting review |
 | 18 | P2-B Activity log coverage | Implemented (13 Dec 2026); awaiting review |
-| 19 | P2-C Analytics and dashboards (owner/admin) | Planned |
+| 19 | P2-C Analytics and dashboards (board/admin) | Implemented (13 Dec 2026); awaiting review |
 | 20 | P3 company master, stock engine, GRN-to-stock, alerts, job card materials, payment reminders | Implemented (13 Dec 2026); awaiting review |
 | 21 | Purchase order review (live PO status on alerts, requisitions) | Needs design |
 | 22 | Customer PO workflow | Needs design |
@@ -1333,7 +1339,7 @@ Do not reopen without a demonstrated defect and owner approval:
 
 - Read the actual code first; §0 lists known traps.
 - Backend rules stay on the backend; the frontend shows backend values.
-- Run `python manage.py test` (expect all to pass), `npx tsc --noEmit`, and `npm run build`.
+- Run `python manage.py test` (expect all to pass), `python manage.py generate_api_types --check`, `npx tsc --noEmit`, `npx eslint .` (expect 0 problems) and `npm run build`.
 - Inspect `git status` before and after; never commit secrets, `node_modules`, `.next`, `venv` or databases.
 
 ---
@@ -1382,7 +1388,7 @@ The ERP should be considered operationally complete only when the following end-
 - P1-T1 Tally invoice drafts; P2-A roles; P2-B activity log; P3 stock, job card materials, alerts, credit days and payment reminders, invoice register (P1-T2).
 
 **Next:**
-- Owner review of P1-T1 … P3 → P2-C board/admin analytics → purchase order review.
+- Owner review of P1-T1 … P3 and P2-C → purchase order review (on hold by owner).
 
 **Needs review before any work:**
 - Purchase order workflow review, Customer PO, production planning (needs machine data).
