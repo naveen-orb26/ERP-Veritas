@@ -384,10 +384,11 @@ DetailView({
 
                   <MetricCard
 
-                    title="Produced"
+                    title="Planned on job cards"
 
                     value={
 
+                      // Backend field produced_quantity = sum of job card planned quantities.
                       line.produced_quantity
 
                     }

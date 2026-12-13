@@ -1,3 +1,4 @@
+import { getCompanyProfile } from "@/lib/api/company-server"
 import CreateSalesForm
 from "@/components/sales/create-form"
 
@@ -25,8 +26,9 @@ CreateSalesPage() {
   const products =
     await getProducts()
 
+  // CGST+SGST vs IGST preview follows the company master (Settings → Company).
   const companyState =
-  "Karnataka"
+    (await getCompanyProfile()).state
 
   return (
 

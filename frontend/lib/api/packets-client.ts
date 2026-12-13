@@ -52,7 +52,8 @@ generatePackets(
 export async function resolveRejection(
   inspectionId: number,
   payload: {
-    action: "SCRAP" | "MOVE_TO_STOCK"
+    /** Rejected units always go to scrap (Phase 3B); MOVE_TO_STOCK is historical only. */
+    action: "SCRAP"
     quantity?: number
     weight_kg?: number | string | null
     reason?: string

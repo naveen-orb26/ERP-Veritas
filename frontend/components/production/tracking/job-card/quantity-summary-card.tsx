@@ -71,7 +71,7 @@ export default function QuantitySummaryCard({
         />
 
         <SummaryItem
-          label="Produced"
+          label="Inspected"
           value={quantity.produced_quantity}
         />
 

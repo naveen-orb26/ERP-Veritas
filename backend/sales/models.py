@@ -239,6 +239,25 @@ class SalesOrder(models.Model):
     # SAVE LOGIC
     # -----------------------------------
 
+    def _next_order_number(self):
+        """
+        SO-{year of order date}-{sequence}. Continues from the highest number
+        used that year, so deleting an order never makes a number repeat.
+        """
+        from django.utils import timezone as tz
+
+        order_date = self.order_date if hasattr(self.order_date, "year") else tz.localdate()
+        prefix = f"SO-{order_date.year}-"
+        last = (
+            SalesOrder.objects.filter(order_number__startswith=prefix)
+            .values_list("order_number", flat=True)
+        )
+        numbers = [int(n[len(prefix):]) for n in last if n[len(prefix):].isdigit()]
+        sequence = max(numbers, default=0) + 1
+        while SalesOrder.objects.filter(order_number=f"{prefix}{sequence:05d}").exists():
+            sequence += 1
+        return f"{prefix}{sequence:05d}"
+
     def save(self, *args, **kwargs):
 
         # -----------------------------
@@ -246,16 +265,7 @@ class SalesOrder(models.Model):
         # -----------------------------
 
         if not self.order_number:
-
-            next_id = (
-                SalesOrder.objects.count()
-                + 1
-            )
-
-            self.order_number = (
-
-                f"SO-2026-{next_id:05d}"
-            )
+            self.order_number = self._next_order_number()
 
         # -----------------------------
         # DELIVERY DATE CALCULATION
