@@ -74,8 +74,6 @@ Next.js 16 differs from older versions: read `node_modules/next/dist/docs/` befo
 | `generate_api_types [--check]` | Write `frontend/lib/api/generated-types.ts` from the serializers |
 | `generate_docs [--check]` | Write `docs/er-diagrams.md`, `docs/erp-schema.md`, `docs/api-contracts.md` |
 
-`backend/manual_phase3*.py` and `verify_phase2_1.py` are old standalone scripts that write to whatever database
-they are pointed at: run them only against a throwaway database.
 
 ## 5. Checks before every commit
 

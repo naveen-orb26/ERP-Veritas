@@ -20,7 +20,7 @@ into Tally and records the Tally number back, and the ERP tracks due dates and p
 backend/    Django project (one app per business area) and management commands
 frontend/   Next.js app
 docs/       Architecture, workflows, onboarding, naming, generated ER diagrams / schema / API reference
-scripts/    Standalone test scripts
+scripts/    Utility scripts (empty for now)
 infra/      Deployment templates (later)
 CLAUDE.md   Project handover: owner decisions, business rules, status of every stage, roadmap
 ```
